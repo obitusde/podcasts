@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<!-- Podcasts - Version v3.0 (29.11.2026)
+<!-- Podcasts - Version v3.1 (30.11.2026)
+     v3.1: Player höher (Themenliste ca. halber Bildschirm, grössere Schrift),
+     keine Zeiten/Längen mehr in der Themenliste, "Thema" statt "+30s".
      v3.0: Sammlung nur Beiträge bis 5 Minuten; KI sortiert dasselbe Thema
      aus, aber nur nach "Ja" (Apps Script mode "sammlungki"). -->
 <html lang="de">
@@ -219,7 +221,7 @@
   }
 
   #player-podcast {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -251,7 +253,7 @@
   }
 
   #player-title {
-    font-size: 14px;
+    font-size: 16px;
     margin: 2px 0 0;
     white-space: nowrap;
     overflow: hidden;
@@ -266,8 +268,9 @@
   }
 
   /* Themenliste: alle Themen der Folge (in der Sammlung: alle Beiträge),
-     das laufende hervorgehoben. Drei Zeilen sind sichtbar, der Rest
-     scrollt; ein Tipp auf eine Zeile springt dorthin. */
+     das laufende hervorgehoben. Der Player ist damit etwa einen halben
+     Bildschirm hoch, der Rest scrollt; ein Tipp auf eine Zeile springt
+     dorthin. Nur Titel, keine Zeiten (v3.1). */
   .chapter-row {
     display: flex;
     align-items: stretch;
@@ -285,7 +288,9 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    max-height: 114px;   /* drei Zeilen à 38px */
+    /* Etwa halber Bildschirm für den ganzen Player: Die übrigen Teile sind
+       rund 250px hoch. Mindestens vier Zeilen. */
+    max-height: max(200px, calc(55vh - 250px));
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: 10px;
@@ -298,14 +303,15 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 38px;
-    padding: 6px 10px;
+    min-height: 50px;
+    padding: 8px 12px;
     border: none;
     border-left: 4px solid transparent;
     background: transparent;
     color: var(--text-dim);
     font-family: inherit;
-    font-size: 14px;
+    font-size: 17px;
+    line-height: 1.25;
     text-align: left;
     cursor: pointer;
   }
@@ -324,9 +330,11 @@
 
   .chapter-list .titel {
     min-width: 0;
-    white-space: nowrap;
+    /* bis zu zwei Zeilen, dann ... */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .chapter-list li.jetzt button {
@@ -518,6 +526,15 @@
     flex-wrap: nowrap;
   }
 
+  /* "Thema" braucht mehr Platz als "+10s" */
+  .controls #skip-chapter {
+    flex: 1.6 1 0;
+  }
+
+  .controls button:disabled {
+    opacity: 0.4;
+  }
+
   .controls button {
     flex: 1 1 0;
     min-width: 0;
@@ -687,7 +704,6 @@
          ausgeblendet, wenn es für die Folge keine Themen gibt. -->
     <div id="chapter-row" class="chapter-row" hidden>
       <ol id="chapter-list" class="chapter-list" aria-label="Themen"></ol>
-      <button id="skip-chapter" class="chapter-btn" aria-label="Thema überspringen"><span>Thema</span><span class="symbol">&#9197;</span></button>
     </div>
 
     <div class="seek-row">
@@ -707,7 +723,7 @@
       <button id="back5">-5s</button>
       <button id="fwd5">+5s</button>
       <button id="fwd10">+10s</button>
-      <button id="fwd30">+30s</button>
+      <button id="skip-chapter" aria-label="Nächstes Thema" disabled>Thema &#9197;</button>
     </div>
   </div>
 </div>
@@ -2328,6 +2344,7 @@ function updateChapterUI() {
   const liste = themenEintraege();
 
   if (!liste) {
+    if (skipChapterBtn) skipChapterBtn.disabled = true;   // keine Themen: Knopf grau
     themenSchluessel = '';
     themenJetzt = -1;
     chapterListEl.textContent = '';
@@ -2349,13 +2366,11 @@ function updateChapterUI() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.index = String(i);
-      const zeit = document.createElement('span');
-      zeit.className = 'zeit';
-      zeit.textContent = e.zeit;
+      // Nur der Titel - Zeiten und Längen zeigt die Liste nicht (v3.1).
       const titel = document.createElement('span');
       titel.className = 'titel';
       titel.textContent = e.titel;
-      btn.append(zeit, titel);
+      btn.append(titel);
       li.appendChild(btn);
       chapterListEl.appendChild(li);
     });
@@ -3031,7 +3046,7 @@ document.getElementById('back10').addEventListener('click', () => skip(-10));
 document.getElementById('back5').addEventListener('click', () => skip(-5));
 document.getElementById('fwd5').addEventListener('click', () => skip(5));
 document.getElementById('fwd10').addEventListener('click', () => skip(10));
-document.getElementById('fwd30').addEventListener('click', () => skip(30));
+// v3.1: +30s ist weg, an seiner Stelle steht der Knopf "Thema" (skip-chapter).
 
 /* ============================================================
    MEDIA SESSION - externe Buttons (Lockscreen, Kopfhörer, Auto)
