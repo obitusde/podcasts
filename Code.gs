@@ -1,6 +1,12 @@
 /**
  * Podcast RSS Proxy
+ * Version: v3.0 (29.11.2026)
  * ------------------
+ * v3.0: Nichts, was Geld kostet, läuft mehr ohne "Ja" in der App.
+ *       - DLF Audiobeiträge: der Zeitauslöser holt die Beiträge weiter,
+ *         aber OHNE KI (vorher zweimal täglich ein Modellaufruf).
+ *       - Neu: doPost mode "sammlungki" - die App schickt nach "Ja" die
+ *         Titel der Sammlung, die KI meldet Gruppen zum selben Thema.
  * Liefert zu einer beliebigen Podcast-Feed-URL die neueste Episode als JSON.
  * Wird gebraucht, weil die meisten Podcast-Feeds (z.B. srf.ch) keine
  * CORS-Header setzen und daher nicht direkt per fetch() vom Browser aus
@@ -28,8 +34,13 @@ var DLF_AUDIO_FEEDS = [
 ];
 var DLF_AUDIO_HOURS_BACK = 20;       // Rückblick pro Trigger-Lauf (Trigger laufen 2x/Tag, ~18h Abstand -> Sicherheitsmarge)
 var DLF_AUDIO_MAX_DURATION_SECONDS = 300; // alles über 5 Min. wird verworfen
-var DLF_AUDIO_MODEL = 'google/gemini-3.1-flash-lite';
 var DLF_AUDIO_PROP_KEY = 'dlfAudioEpisodes_v1';
+
+// --- Sammlung: KI sortiert dasselbe Thema aus (nur nach "Ja" in der App) ---
+var CODE_VERSION = 'v3.0 (29.11.2026)';
+var SAMMLUNG_KI_MODEL = 'google/gemini-3.7-flash';
+var SAMMLUNG_KI_MAX_BEITRAEGE = 120;   // mehr schickt die App an einem Tag nicht
+var SAMMLUNG_KI_MAX_PRO_TAG = 30;      // Schutz: die Web-App ist öffentlich, mehr Aufrufe pro Tag werden abgelehnt
 
 // --- Analyse auf Anfrage (GitHub Actions) ---
 // Die Analyse der Podcasts (Transkription + Textmodell) kostet Geld und läuft
@@ -270,6 +281,7 @@ function getItemImage(item, itunesNs) {
 
 function jsonResponse(obj, fromCache) {
   obj._cached = !!fromCache;
+  obj._version = CODE_VERSION;
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
@@ -608,30 +620,11 @@ function refreshDlfAudioCache() {
     return;
   }
 
-  var dupGroups = [];
-  try {
-    dupGroups = callOpenRouterDedup(pool);
-  } catch (err) {
-    dupGroups = []; // Dedup fehlgeschlagen -> lieber ohne Dedup weitermachen als ganz zu scheitern
-  }
-
-  var dropIndex = {};
-  dupGroups.forEach(function(group) {
-    if (!group || group.length < 2) return;
-    var validIdx = group.filter(function(idx) { return pool[idx]; });
-    if (validIdx.length < 2) return;
-    validIdx.sort(function(a, b) {
-      var da = pool[a].durationSeconds === null ? Infinity : pool[a].durationSeconds;
-      var db = pool[b].durationSeconds === null ? Infinity : pool[b].durationSeconds;
-      return da - db;
-    });
-    for (var k = 1; k < validIdx.length; k++) {
-      dropIndex[validIdx[k]] = true;
-    }
-  });
-
+  // Keine KI mehr hier (v3.0): Der Zeitauslöser läuft auch an Tagen, an
+  // denen niemand zuhört, und darf deshalb nichts kosten. Dasselbe Thema aus
+  // verschiedenen Sendungen sortiert die App aus - per KI erst nach "Ja"
+  // (mode "sammlungki"), sonst mit ihrer kostenlosen Titel-Regel.
   var episodes = pool
-    .filter(function(_, idx) { return !dropIndex[idx]; })
     .sort(function(a, b) { return b.pubDateMs - a.pubDateMs; })
     .map(function(ep) {
       return {
@@ -654,59 +647,92 @@ function refreshDlfAudioCache() {
   // Anfrage aus der App (handleAnalyseAnfrage).
 }
 
-// Fragt OpenRouter, welche Beiträge im Pool dasselbe Thema behandeln.
-// Gibt eine Liste von Gruppen (Arrays von Pool-Indizes) zurück; nur echte
-// Duplikat-Gruppen (2+ Einträge), Einzelbeiträge werden nicht gelistet.
-function callOpenRouterDedup(pool) {
-  var props = PropertiesService.getScriptProperties();
-  var apiKey = props.getProperty('OPENROUTER_API_KEY') || props.getProperty('OPENROUTER_KEY');
-  if (!apiKey) throw new Error('Kein OpenRouter API-Key in den Script Properties gefunden (OPENROUTER_API_KEY oder OPENROUTER_KEY)');
+/**
+ * POST-Aufrufe der App. Der Körper ist JSON als text/plain (so braucht der
+ * Browser keine Vorab-Anfrage, die Apps Script nicht beantworten kann).
+ */
+function doPost(e) {
+  var body = {};
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) {
+    return jsonResponse({ ok: false, error: 'Körper ist kein JSON' });
+  }
+  if (body.mode === 'sammlungki') return handleSammlungKi(body.items);
+  return jsonResponse({ ok: false, error: 'unbekannter mode' });
+}
 
-  var itemList = pool.map(function(it, idx) {
+/**
+ * Sammlung: Welche Beiträge behandeln dasselbe Thema?
+ * Eingabe: [{nr, titel, quelle, sekunden}], Antwort: {ok, groups: [[nr, nr], ...]}.
+ * Welcher Beitrag einer Gruppe bleibt, entscheidet die App (sie weiss, was
+ * schon gehört ist). Gleiche Liste -> Antwort aus dem Cache, kein neuer Aufruf.
+ * Kostet einen Modellaufruf; die App ruft das nur nach "Ja" auf.
+ */
+function handleSammlungKi(items) {
+  if (!Array.isArray(items) || items.length < 2) return jsonResponse({ ok: true, groups: [] });
+  items = items.slice(0, SAMMLUNG_KI_MAX_BEITRAEGE).map(function(it) {
     return {
-      index: idx,
-      title: it.title,
-      sendung: it.source,
-      minuten: it.durationSeconds !== null ? Math.round(it.durationSeconds / 60) : null
+      nr: Number(it.nr),
+      titel: String(it.titel || '').substring(0, 200),
+      quelle: String(it.quelle || '').substring(0, 60),
+      sekunden: it.sekunden ? Number(it.sekunden) : null
     };
   });
 
-  var prompt = 'Du bekommst eine JSON-Liste kurzer Radio-Nachrichtenbeiträge des Deutschlandfunks ' +
-    '(Felder: index, title, sendung, minuten).\n' +
-    'Gruppiere die Beiträge, die über dasselbe Ereignis bzw. dieselbe Meldung berichten, auch wenn ' +
-    'der Titel unterschiedlich formuliert ist (z.B. dieselbe Meldung morgens und mittags erneut vorgetragen).\n' +
-    'Antworte AUSSCHLIESSLICH mit einem JSON-Objekt exakt dieser Form, ohne Markdown-Codeblock und ohne ' +
-    'jeglichen Text davor oder danach:\n' +
-    '{"groups": [[3, 7], [1, 5, 9]]}\n' +
-    'Jede innere Liste enthält die "index"-Werte einer Gruppe von mindestens 2 Beiträgen zum selben Thema. ' +
-    'Beiträge ohne Duplikat NICHT auflisten.\n\n' +
-    'Beiträge:\n' + JSON.stringify(itemList);
+  var cache = CacheService.getScriptCache();
+  var hash = Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(items), Utilities.Charset.UTF_8));
+  var cached = cache.get('sammlungki_' + hash);
+  if (cached) return jsonResponse({ ok: true, groups: JSON.parse(cached) }, true);
 
-  var payload = {
-    model: DLF_AUDIO_MODEL,
-    messages: [{ role: 'user', content: prompt }],
-    temperature: 0
-  };
-
-  var resp = UrlFetchApp.fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'post',
-    contentType: 'application/json',
-    headers: { Authorization: 'Bearer ' + apiKey },
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  });
-
-  if (resp.getResponseCode() >= 400) {
-    throw new Error('OpenRouter HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText());
+  // Tageszähler als Schutz gegen fremde Aufrufe der öffentlichen Web-App.
+  var props = PropertiesService.getScriptProperties();
+  var heute = Utilities.formatDate(new Date(), 'Europe/Zurich', 'yyyy-MM-dd');
+  var zaehler = {};
+  try { zaehler = JSON.parse(props.getProperty('sammlungki_zaehler') || '{}'); } catch (err) {}
+  if (zaehler.tag !== heute) zaehler = { tag: heute, n: 0 };
+  if (zaehler.n >= SAMMLUNG_KI_MAX_PRO_TAG) {
+    return jsonResponse({ ok: false, error: 'Tageslimit für KI-Aufrufe erreicht' });
   }
+  zaehler.n++;
+  props.setProperty('sammlungki_zaehler', JSON.stringify(zaehler));
 
-  var data = JSON.parse(resp.getContentText());
-  var text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (!text) throw new Error('Keine Antwort von OpenRouter erhalten');
+  var prompt = 'Du bekommst eine JSON-Liste kurzer Radio-Nachrichtenbeiträge (Felder: nr, titel, quelle, sekunden) ' +
+    'von Deutschlandfunk, tagesschau und anderen Sendern.\n' +
+    'Gruppiere die Beiträge, die über dasselbe Ereignis bzw. dieselbe Meldung berichten, auch wenn der Titel ' +
+    'ganz anders formuliert ist oder die Quelle eine andere ist (z.B. dieselbe Meldung morgens und mittags, ' +
+    'oder bei tagesschau und Deutschlandfunk). Verschiedene Aspekte eines grossen Themas, die jeweils eigene ' +
+    'Neuigkeiten bringen, sind KEINE Gruppe.\n' +
+    'Antworte AUSSCHLIESSLICH mit einem JSON-Objekt dieser Form, ohne Markdown und ohne Text davor oder danach:\n' +
+    '{"groups": [[3, 7], [1, 5, 9]]}\n' +
+    'Jede innere Liste enthält die "nr"-Werte einer Gruppe von mindestens 2 Beiträgen. ' +
+    'Beiträge ohne Doppel NICHT auflisten.\n\nBeiträge:\n' + JSON.stringify(items);
 
-  var cleaned = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-  var parsed = JSON.parse(cleaned);
-  return parsed.groups || [];
+  try {
+    var resp = UrlFetchApp.fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + getOpenRouterKey() },
+      payload: JSON.stringify({ model: SAMMLUNG_KI_MODEL, temperature: 0, messages: [{ role: 'user', content: prompt }] }),
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() >= 400) {
+      return jsonResponse({ ok: false, error: 'OpenRouter HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().substring(0, 200) });
+    }
+    var data = JSON.parse(resp.getContentText());
+    var text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!text) return jsonResponse({ ok: false, error: 'Leere Antwort der KI' });
+    var m = String(text).match(/\{[\s\S]*\}/);
+    if (!m) return jsonResponse({ ok: false, error: 'KI-Antwort nicht lesbar: ' + String(text).substring(0, 200) });
+    var gueltig = {};
+    items.forEach(function(it) { gueltig[it.nr] = true; });
+    var groups = (JSON.parse(m[0]).groups || [])
+      .map(function(g) { return (Array.isArray(g) ? g : []).map(Number).filter(function(n) { return gueltig[n]; }); })
+      .filter(function(g) { return g.length >= 2; });
+    try { cache.put('sammlungki_' + hash, JSON.stringify(groups), 21600); } catch (err) {}
+    return jsonResponse({ ok: true, groups: groups, model: SAMMLUNG_KI_MODEL });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: 'KI-Fehler: ' + err.message });
+  }
 }
 
 function handleDlfAudioForFrontend() {

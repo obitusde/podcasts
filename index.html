@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- Podcasts - Version v3.0 (29.11.2026)
+     v3.0: Sammlung nur Beiträge bis 5 Minuten; KI sortiert dasselbe Thema
+     aus, aber nur nach "Ja" (Apps Script mode "sammlungki"). -->
 <html lang="de">
 <head>
 <meta charset="UTF-8">
@@ -1267,18 +1270,24 @@ function erlaubeAnalyseHeute() {
 }
 
 function fragenWennOffen(grund) {
-  if (analyseJob || analyseDialogOffen) return;
-  const offen = offeneAnalysen();
-  if (offen.length === 0) return;
+  if (analyseDialogOffen) return;
+  // Während eine Analyse läuft, keine neue Frage und kein zweiter Lauf.
+  const offen = analyseJob ? [] : offeneAnalysen();
+  // Die Sammlung zählt mit: Neue Beiträge, die die KI noch nicht auf
+  // dasselbe Thema geprüft hat, kosten einen Aufruf - also auch nur nach Ja.
+  const mitSammlung = sammlungBrauchtKi();
+  if (offen.length === 0 && !mitSammlung) return;
   // Heute schon mit Ja beantwortet: nicht noch einmal fragen, einfach loslegen.
   if (analyseErlaubt()) {
-    starteAnalyse(offen);
+    if (offen.length > 0) starteAnalyse(offen);
+    if (mitSammlung) sortiereSammlungMitKi();
     return;
   }
+  if (analyseJob) return;
   if (Date.now() < analyseNeinBis) return;
   // Bei der Rückkehr in die App nicht mitten im Hören dazwischenfunken.
   if (grund === 'rueckkehr' && audio.src && !audio.paused) return;
-  zeigeAnalyseFrage(offen);
+  zeigeAnalyseFrage(offen, mitSammlung);
 }
 
 // Nach einem "Ja" sehen, ob später erschienene Folgen (HeuteMorgen kommt
@@ -1302,10 +1311,11 @@ async function ueberwacheAnalyse() {
 }
 setInterval(ueberwacheAnalyse, ANALYSE_UEBERWACHUNG_SEKUNDEN * 1000);
 
-function zeigeAnalyseFrage(offen) {
+function zeigeAnalyseFrage(offen, mitSammlung) {
   const dialog = document.getElementById('analyse-dialog');
   analyseDialogOffen = true;
-  document.getElementById('analyse-liste').textContent = namenListe(offen);
+  document.getElementById('analyse-liste').textContent =
+    [namenListe(offen), mitSammlung ? SAMMLUNG_NAME : ''].filter(Boolean).join(' · ');
   const zaehler = document.getElementById('analyse-zaehler');
   let rest = ANALYSE_FRAGE_SEKUNDEN;
   const anzeigen = () => { zaehler.textContent = 'Ohne Antwort gilt NEIN – noch ' + rest + ' s'; };
@@ -1321,7 +1331,8 @@ function zeigeAnalyseFrage(offen) {
   document.getElementById('analyse-ja').onclick = () => {
     schliessen();
     erlaubeAnalyseHeute();   // gilt für heute und alle Podcasts, auch später erscheinende
-    starteAnalyse(offen);
+    if (offen.length > 0) starteAnalyse(offen);
+    if (mitSammlung) sortiereSammlungMitKi();
   };
   document.getElementById('analyse-nein').onclick = () => {
     schliessen();
@@ -2464,8 +2475,13 @@ if (nextEpisodeBtn) nextEpisodeBtn.addEventListener('click', () => goToEpisode(-
    Eine Kachel, die sich wie ein Podcast verhält, deren "Folgen"
    aber aus mehreren Feeds stammen: ALLE neuen Beiträge der
    Podcasts, die in der Tabelle in der Spalte "Sammlung" auf ja
-   stehen. Eine Längengrenze gibt es hier nicht - was kurz genug
-   ist, entscheidet die Auswahl der Podcasts in der Tabelle.
+   stehen, aber nur bis SAMMLUNG_MAX_SEKUNDEN (5 Minuten); längere
+   Beiträge kommen nicht hinein (v3.0).
+
+   Dasselbe Thema: Kostenlos greift immer die vorsichtige Titel-Regel
+   (titelAehnlich). Nach "Ja" prüft zusätzlich die KI im Apps Script
+   die ganze Tagesliste (sortiereSammlungMitKi) - ohne Ja nie, denn das
+   kostet einen Modellaufruf.
 
    Warum die Liste hier entsteht und nicht im Lauf auf GitHub:
    DLF Audiobeiträge hat keinen gewöhnlichen Feed, sondern wird
@@ -2491,6 +2507,7 @@ const SAMMLUNG_NAME = 'Sammlung';
 const SAMMLUNG_KEY = 'podcastSammlung_v2';
 const SAMMLUNG_PAUSE_MS = 2000;          // Pause zwischen zwei Beiträgen
 const SAMMLUNG_GEDAECHTNIS_TAGE = 14;    // so lange gilt "war schon mal drin"
+const SAMMLUNG_MAX_SEKUNDEN = 300;       // längere Beiträge kommen nicht in die Liste
 
 let sammlungCard = null;
 
@@ -2581,11 +2598,12 @@ function ladeSammlung() {
         tag: roh.tag || null,
         quellen: Array.isArray(roh.quellen) ? roh.quellen : [],
         items: Array.isArray(roh.items) ? roh.items : [],
-        gesehen: roh.gesehen && typeof roh.gesehen === 'object' ? roh.gesehen : {}
+        gesehen: roh.gesehen && typeof roh.gesehen === 'object' ? roh.gesehen : {},
+        kiGeprueft: roh.kiGeprueft && typeof roh.kiGeprueft === 'object' ? roh.kiGeprueft : {}
       };
     }
   } catch (e) { /* kaputter oder leerer Speicher: von vorn */ }
-  return { slot: null, tag: null, quellen: [], items: [], gesehen: {} };
+  return { slot: null, tag: null, quellen: [], items: [], gesehen: {}, kiGeprueft: {} };
 }
 
 function speichereSammlung(daten) {
@@ -2606,9 +2624,11 @@ function tagesText(d) {
  * Liste stand. Die Kennungen wandern sofort ins Gedächtnis: Sonst stünde
  * ein Beitrag, der noch im Feed hängt, am nächsten Tag erneut da.
  *
- * Die Dauer spielt hier keine Rolle und wird nicht gelesen. (Sie steht je
- * nach Feed als "283", "4:43" oder "00:02:49" da; die erste Fassung hat das
- * als Zahl gelesen und damit jeden Beitrag aus normalen Feeds verworfen.)
+ * Beiträge über SAMMLUNG_MAX_SEKUNDEN kommen nicht hinein. Die Dauer steht
+ * je nach Feed als "283", "4:43" oder "00:02:49" da und wird mit
+ * dauerSekunden gelesen (die erste Fassung hat sie als Zahl gelesen und damit
+ * jeden Beitrag aus normalen Feeds verworfen). Ohne Dauer-Angabe bleibt der
+ * Beitrag drin: lieber einer zu viel als ein kurzer verloren.
  *
  * Fehlt ein Feed noch (nicht geladen oder ausgefallen), wird der Abschnitt
  * NICHT als erledigt vermerkt. Beim nächsten Aufruf wird nachgeholt, was
@@ -2647,6 +2667,10 @@ function baueSammlung(jetzt) {
       const zeit = ep.pubDate ? new Date(ep.pubDate) : null;
       if (!zeit || isNaN(zeit.getTime()) || zeit < slot.seit) return;
       gesehen[ep.guid] = heute;      // sofort, damit derselbe Beitrag aus zwei Kacheln nicht doppelt kommt
+      if (dauerSekunden(ep.duration) > SAMMLUNG_MAX_SEKUNDEN) {
+        console.log('Sammlung: zu lang, nicht aufgenommen: ' + ep.title);
+        return;
+      }
       const kopie = Object.assign({}, ep);
       kopie.podcastName = card.podcast.name;
       neu.push(kopie);
@@ -2685,7 +2709,8 @@ function baueSammlung(jetzt) {
     // Nur gemerkt, wenn alle Quellen da waren; sonst wird beim nächsten Mal
     // wieder versucht.
     quellen: alleDa ? quellen : (neuerTag ? [] : bekannt),
-    tag: slot.tag, items: liste, gesehen
+    tag: slot.tag, items: liste, gesehen,
+    kiGeprueft: neuerTag ? {} : (daten.kiGeprueft || {})
   };
   speichereSammlung(ergebnis);
 
@@ -2712,7 +2737,12 @@ function baueSammlung(jetzt) {
 
 // Legt die Kachel an (einmalig) und füllt sie mit der aktuellen Liste.
 function zeigeSammlung() {
-  const daten = baueSammlung();
+  baueSammlung();
+  // Was schon vor v3.0 in der heutigen Liste stand und zu lang ist, fliegt raus.
+  sammlungEntferne((it) => dauerSekunden(it.duration) > SAMMLUNG_MAX_SEKUNDEN);
+  const daten = ladeSammlung();
+  // Nach "Ja" (gilt den ganzen Tag): neue Beiträge von der KI prüfen lassen.
+  if (analyseErlaubt() && sammlungBrauchtKi()) sortiereSammlungMitKi();
 
   if (!sammlungCard) {
     sammlungCard = createCard({ id: 'sammlung', name: SAMMLUNG_NAME });
@@ -2760,6 +2790,125 @@ function zeigeSammlung() {
 }
 
 // Spielt den Beitrag an dieser Stelle der Liste.
+/**
+ * Entfernt Beiträge aus der heutigen Liste, auf die `weg` zutrifft. Der
+ * gerade laufende oder pausierte Beitrag bleibt immer; die gemerkte Stelle
+ * zeigt danach wieder auf denselben Beitrag. Gibt true zurück, wenn sich
+ * etwas geändert hat. Die Kennungen bleiben im Gedächtnis - Entferntes kommt
+ * also nicht wieder.
+ */
+function sammlungEntferne(weg) {
+  const daten = ladeSammlung();
+  if (!daten.items.length) return false;
+  const allState = loadAllState();
+  const pState = getPodcastState(allState, SAMMLUNG_NAME);
+  const aktuell = daten.items[pState.currentIndex];
+  const laeuft = sammlungCard && activeCard === sammlungCard && audio.src && !activeEpisodeEnded;
+  const behalten = daten.items.filter((it) =>
+    (laeuft && aktuell && it.guid === aktuell.guid) || !weg(it));
+  if (behalten.length === daten.items.length) return false;
+  daten.items = behalten;
+  speichereSammlung(daten);
+  const neu = aktuell ? behalten.findIndex((it) => it.guid === aktuell.guid) : -1;
+  pState.currentIndex = neu >= 0 ? neu : Math.max(0, sammlungOffener(behalten, pState));
+  saveAllState(allState);
+  if (sammlungCard) sammlungCard.episodes = behalten;
+  return true;
+}
+
+// Gibt es Beiträge, die die KI noch nicht auf dasselbe Thema geprüft hat?
+function sammlungBrauchtKi() {
+  const daten = ladeSammlung();
+  if (daten.items.length < 2) return false;
+  return daten.items.some((it) => !daten.kiGeprueft[it.guid]);
+}
+
+/**
+ * KI-Prüfung der Tagesliste auf dasselbe Thema - kostet einen Modellaufruf
+ * und läuft deshalb NUR nach "Ja" (fragenWennOffen, Ja-Knopf, zeigeSammlung
+ * mit analyseErlaubt). Geschickt wird die ganze Liste, damit auch ein neuer
+ * Beitrag gegen schon vorhandene verglichen wird. Pro Gruppe bleibt: der
+ * laufende, sonst ein gehörter, sonst ein schon früher geprüfter, sonst der
+ * kürzere, sonst der frühere. Gehörte Beiträge werden nie entfernt.
+ * Klappt es nicht, bleibt die Liste wie sie ist (nur Titel-Regel).
+ */
+let sammlungKiLaeuft = false;
+let sammlungKiPauseBis = 0;   // nach einem Fehler nicht alle 3 Minuten neu versuchen
+async function sortiereSammlungMitKi() {
+  if (sammlungKiLaeuft || Date.now() < sammlungKiPauseBis || !sammlungBrauchtKi()) return;
+  sammlungKiLaeuft = true;
+  try {
+    const daten = ladeSammlung();
+    const pState = getPodcastState(loadAllState(), SAMMLUNG_NAME);
+    const liste = daten.items.slice();
+    const res = await fetch(PROXY_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        mode: 'sammlungki',
+        items: liste.map((it, nr) => ({
+          nr, titel: it.title, quelle: it.podcastName, sekunden: dauerSekunden(it.duration) || null
+        }))
+      })
+    });
+    const antwort = await res.json();
+    if (!antwort || !antwort.ok || !Array.isArray(antwort.groups)) {
+      throw new Error((antwort && antwort.error) || 'keine Antwort');
+    }
+
+    const aktuell = sammlungCard && activeCard === sammlungCard && audio.src && !activeEpisodeEnded
+      ? (liste[pState.currentIndex] || {}).guid : null;
+    const gehoert = (it) => !!(pState.listened[it.guid] || (pState.skipped || {})[it.guid]);
+    const rang = (it) => [
+      it.guid === aktuell ? 0 : 1,
+      gehoert(it) ? 0 : 1,
+      daten.kiGeprueft[it.guid] ? 0 : 1,
+      dauerSekunden(it.duration) || 9999
+    ];
+    const vergleiche = (a, b) => {
+      const ra = rang(liste[a]), rb = rang(liste[b]);
+      for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i];
+      return a - b;
+    };
+    const raus = {};
+    antwort.groups.forEach((gruppe) => {
+      const nrn = gruppe.map(Number).filter((n) => liste[n]);
+      if (nrn.length < 2) return;
+      nrn.sort(vergleiche);
+      nrn.slice(1).forEach((n) => {
+        if (!gehoert(liste[n])) {
+          raus[liste[n].guid] = true;
+          console.log('Sammlung KI: gleiches Thema, entfernt: ' + liste[n].title);
+        }
+      });
+    });
+
+    const nachher = ladeSammlung();   // die Liste kann inzwischen gewachsen sein
+    liste.forEach((it) => { nachher.kiGeprueft[it.guid] = true; });
+    speichereSammlung(nachher);
+    sammlungEntferne((it) => raus[it.guid]);
+  } catch (err) {
+    console.log('Sammlung KI nicht möglich: ' + (err.message || err));
+    sammlungKiPauseBis = Date.now() + 30 * 60000;
+  } finally {
+    sammlungKiLaeuft = false;
+  }
+  zeigeSammlungAnzeige();
+}
+
+// Nur neu anzeigen (ohne erneut zu bauen oder die KI anzustossen).
+function zeigeSammlungAnzeige() {
+  if (!sammlungCard) return;
+  const daten = ladeSammlung();
+  sammlungCard.episodes = daten.items;
+  if (!daten.items.length) return;
+  const allState = loadAllState();
+  const pState = getPodcastState(allState, SAMMLUNG_NAME);
+  if (pState.currentIndex >= daten.items.length) pState.currentIndex = 0;
+  saveAllState(allState);
+  renderCard(sammlungCard, SAMMLUNG_NAME, pState.currentIndex);
+  if (activeCard === sammlungCard) updateChapterUI();
+}
+
 function spieleSammlung(index) {
   if (!sammlungCard || !sammlungCard.episodes || index < 0 || index >= sammlungCard.episodes.length) return;
   const allState = loadAllState();
