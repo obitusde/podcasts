@@ -1,6 +1,49 @@
 {
-  "updatedAt": "2026-11-26T05:51:52.145Z",
+  "updatedAt": "2026-11-29T22:47:24.775Z",
   "episodes": {
+    "911570ba-a251-3864-8f66-23441e963498": {
+      "podcastId": "echo-der-zeit",
+      "podcast": "Echo der Zeit",
+      "title": "Sieg für FDP und SVP: Nein zu höherer Mehrwertsteuer",
+      "pubDate": "Sun, 29 Nov 2026 18:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/11/Echo_der_Zeit_radio_AUDI20261129_NR_0050_0946f5709a2040f1878e7a5b83ad2641.mp3?d=ap&amp;assetId=911570ba-a251-3864-8f66-23441e963498",
+      "clean": null,
+      "feedDurationSeconds": 2633,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Themenübersicht"
+        },
+        {
+          "start": 112.298625,
+          "title": "Finanzierung der 13. AHV-Rente"
+        },
+        {
+          "start": 1045.294083,
+          "title": "Ja zum Kriegsmaterialgesetz"
+        },
+        {
+          "start": 1554.5,
+          "title": "Nein zur Heiratsstrafen-Initiative"
+        },
+        {
+          "start": 1749.8,
+          "title": "Ja zur Feuerwerksinitiative"
+        },
+        {
+          "start": 1956.137125,
+          "title": "Nachrichtenübersicht"
+        },
+        {
+          "start": 2343.3691879999997,
+          "title": "Wahlen in Spanien"
+        }
+      ],
+      "durationSeconds": 2632,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-11-29T22:47:24.367Z"
+    },
     "d8323c69-ecd0-3c7b-9a6c-1500e28c45e7": {
       "podcastId": "echo-der-zeit",
       "podcast": "Echo der Zeit",
