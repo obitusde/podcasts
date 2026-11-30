@@ -1,6 +1,139 @@
 {
-  "updatedAt": "2026-11-29T22:47:24.775Z",
+  "updatedAt": "2026-11-30T06:19:05.775Z",
   "episodes": {
+    "c012affea081f80c51ce2a8f042f6705": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Regierung: Der Streit um die Rente eskaliert / Spanien: Rechtsbündnis gewinnt bei Wahlen",
+      "pubDate": "Mon, 30 Nov 2026 05:01:56 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2652054-m-495ff309b34cc89be54d69138a61af33.mp3?source=feed",
+      "clean": {
+        "url": "https://github.com/obitusde/podcasts/releases/download/audio/c012affea081f80c51ce2a8f042f6705.mp3",
+        "file": "c012affea081f80c51ce2a8f042f6705.mp3",
+        "durationSeconds": 494,
+        "chapters": [
+          {
+            "start": 4.5,
+            "title": "Themenübersicht"
+          },
+          {
+            "start": 35.97,
+            "title": "Streit um die Rente"
+          },
+          {
+            "start": 170.52,
+            "title": "Wahlen in Spanien"
+          },
+          {
+            "start": 208.9,
+            "title": "Rekorddividenden der DAX-Konzerne"
+          },
+          {
+            "start": 260.4,
+            "title": "Lieferzeiten für E-Autos"
+          },
+          {
+            "start": 314.4,
+            "title": "Möglicher Uniper-Verkauf"
+          },
+          {
+            "start": 371.2,
+            "title": "US-Debatte über KI-Konzerne"
+          },
+          {
+            "start": 435.55,
+            "title": "Krise der deutschen Bierbranche"
+          }
+        ]
+      },
+      "feedDurationSeconds": 495,
+      "adRanges": [
+        [
+          493.6,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 4.5,
+          "title": "Themenübersicht"
+        },
+        {
+          "start": 35.973560000000006,
+          "title": "Streit um die Rente"
+        },
+        {
+          "start": 170.52353699999998,
+          "title": "Wahlen in Spanien"
+        },
+        {
+          "start": 208.9,
+          "title": "Rekorddividenden der DAX-Konzerne"
+        },
+        {
+          "start": 260.4,
+          "title": "Lieferzeiten für E-Autos"
+        },
+        {
+          "start": 314.4,
+          "title": "Möglicher Uniper-Verkauf"
+        },
+        {
+          "start": 371.2,
+          "title": "US-Debatte über KI-Konzerne"
+        },
+        {
+          "start": 435.54950099999996,
+          "title": "Krise der deutschen Bierbranche"
+        }
+      ],
+      "durationSeconds": 495,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-11-30T06:19:04.420Z"
+    },
+    "c53245a5-c72e-31a1-a66a-988ae99d6125": {
+      "podcastId": "heutemorgen",
+      "podcast": "HeuteMorgen",
+      "title": "Machtwechsel in Spanien: Rechtes Lager gewinnt Wahlen",
+      "pubDate": "Mon, 30 Nov 2026 06:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/HeuteMorgen_radio/2026/11/HeuteMorgen_radio_AUDI20261130_NR_0058_3308c650cb36441b9b6b34e5d9a60fe4.mp3?d=ap&amp;assetId=c53245a5-c72e-31a1-a66a-988ae99d6125",
+      "clean": null,
+      "feedDurationSeconds": 818,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Themenüberblick"
+        },
+        {
+          "start": 53.805,
+          "title": "Finanzierung der 13. AHV-Rente"
+        },
+        {
+          "start": 344.05225,
+          "title": "Lockerung von Waffenexporten"
+        },
+        {
+          "start": 522.9548120000001,
+          "title": "Politische Krise in Spanien"
+        },
+        {
+          "start": 671.942625,
+          "title": "Auslandseinsatz im Gaza-Streifen"
+        },
+        {
+          "start": 743.9669170000001,
+          "title": "Riesenslalom in Copper Mountain"
+        },
+        {
+          "start": 788.594854,
+          "title": "Börse und Kurse"
+        }
+      ],
+      "durationSeconds": 817,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-11-30T06:18:19.092Z"
+    },
     "911570ba-a251-3864-8f66-23441e963498": {
       "podcastId": "echo-der-zeit",
       "podcast": "Echo der Zeit",
@@ -97,41 +230,7 @@
       "title": "Regierung: Der große Reformbasar / Rüstung: Helsing greift nach dem Krimbrücken-Waffenbauer",
       "pubDate": "Thu, 26 Nov 2026 04:48:08 +0000",
       "audioUrl": "https://audio.podigee-cdn.net/2652052-m-f2b0ca01f30585b01fc201c4c3ef2b1f.mp3?source=feed",
-      "clean": {
-        "url": "https://github.com/obitusde/podcasts/releases/download/audio/836903cfeef14ef5509818773ea91963.mp3",
-        "file": "836903cfeef14ef5509818773ea91963.mp3",
-        "durationSeconds": 463,
-        "chapters": [
-          {
-            "start": 0,
-            "title": "Themenüberblick"
-          },
-          {
-            "start": 37.74,
-            "title": "Haushaltsstreit und Rentenreform"
-          },
-          {
-            "start": 166.5,
-            "title": "Übernahme von Destinus durch Helsing"
-          },
-          {
-            "start": 209.1,
-            "title": "Möglicher KfW-Einstieg bei Amprion"
-          },
-          {
-            "start": 274.5,
-            "title": "SpaceX-Satellitennetzwerk StarMind"
-          },
-          {
-            "start": 346.6,
-            "title": "Kupferabbau in Nordhessen"
-          },
-          {
-            "start": 414.57,
-            "title": "KI-Startup Ankerkern"
-          }
-        ]
-      },
+      "clean": null,
       "feedDurationSeconds": 462,
       "adRanges": [
         [
