@@ -1,51 +1,174 @@
 {
-  "updatedAt": "2026-11-30T06:19:05.775Z",
+  "updatedAt": "2026-12-01T06:01:42.997Z",
   "episodes": {
+    "d1f8000c-7826-332a-99ca-c01c2a2a0bd1": {
+      "podcastId": "echo-der-zeit",
+      "podcast": "Echo der Zeit",
+      "title": "Das Ende der Ära Pedro Sánchez",
+      "pubDate": "Mon, 30 Nov 2026 18:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/11/Echo_der_Zeit_radio_AUDI20261130_RS_0047_77d1d547aec04e8780f2d56182a55a25.mp3?d=ap&amp;assetId=d1f8000c-7826-332a-99ca-c01c2a2a0bd1",
+      "clean": null,
+      "feedDurationSeconds": 2474,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0.8,
+          "title": "Die Themen der Sendung"
+        },
+        {
+          "start": 436.829771,
+          "title": "Machtwechsel in Spanien"
+        },
+        {
+          "start": 902.9683540000001,
+          "title": "Finanzierung der 13. AHV-Rente"
+        },
+        {
+          "start": 1105.1027080000001,
+          "title": "Wahl des Ständeratspräsidenten"
+        },
+        {
+          "start": 1414.3,
+          "title": "Regierungsbildung in Schweden"
+        },
+        {
+          "start": 1709.329958,
+          "title": "Prozess gegen Rodrigo Duterte"
+        },
+        {
+          "start": 1914,
+          "title": "Portrait Thomas Zurbuchen"
+        }
+      ],
+      "durationSeconds": 2473,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-01T06:01:41.880Z"
+    },
+    "92e49b497e41d65fb026b30447c06a46": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Raumfahrt: Der große Plan von Isar Aerospace / Kraftwerke: Die große Posse um die Bundesnetzagentur",
+      "pubDate": "Tue, 01 Dec 2026 05:02:11 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2657644-m-ed62e6c17fcf3da35ca1ec172d315802.mp3?source=feed",
+      "clean": {
+        "url": "https://github.com/obitusde/podcasts/releases/download/audio/92e49b497e41d65fb026b30447c06a46.mp3",
+        "file": "92e49b497e41d65fb026b30447c06a46.mp3",
+        "durationSeconds": 525,
+        "chapters": [
+          {
+            "start": 4.5,
+            "title": "Themen der Sendung"
+          },
+          {
+            "start": 38.04,
+            "title": "Große Pläne von ESA Aerospace"
+          },
+          {
+            "start": 165.3,
+            "title": "Posse um die Bundesnetzagentur"
+          },
+          {
+            "start": 230.2,
+            "title": "Drohnenabwehr für Unternehmen"
+          },
+          {
+            "start": 281.27,
+            "title": "EZB-Zinsen und Inflation"
+          },
+          {
+            "start": 333.6,
+            "title": "Nvidia-Chef vor dem US-Kongress"
+          },
+          {
+            "start": 402.7,
+            "title": "Wirtschaftsstrategie der Grünen"
+          },
+          {
+            "start": 484.19,
+            "title": "Vitamin-Gummibärchen aus Malta"
+          }
+        ]
+      },
+      "feedDurationSeconds": 552,
+      "adRanges": [
+        [
+          38,
+          105.2
+        ],
+        [
+          592.4,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 4.5,
+          "title": "Themen der Sendung"
+        },
+        {
+          "start": 105.243628,
+          "title": "Große Pläne von ESA Aerospace"
+        },
+        {
+          "start": 232.5,
+          "title": "Posse um die Bundesnetzagentur"
+        },
+        {
+          "start": 297.4,
+          "title": "Drohnenabwehr für Unternehmen"
+        },
+        {
+          "start": 348.472721,
+          "title": "EZB-Zinsen und Inflation"
+        },
+        {
+          "start": 400.8,
+          "title": "Nvidia-Chef vor dem US-Kongress"
+        },
+        {
+          "start": 469.9,
+          "title": "Wirtschaftsstrategie der Grünen"
+        },
+        {
+          "start": 551.389887,
+          "title": "Vitamin-Gummibärchen aus Malta"
+        }
+      ],
+      "durationSeconds": 656,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-01T06:00:35.850Z"
+    },
+    "2b8e23ad-e1d4-3909-be88-b508a34424c1": {
+      "podcastId": "heutemorgen",
+      "podcast": "HeuteMorgen",
+      "title": "Ein neues Besuchszentrum fürs Parlament",
+      "pubDate": "Tue, 01 Dec 2026 06:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/HeuteMorgen_radio/2026/12/HeuteMorgen_radio_AUDI20261201_NR_0062_cca9c8d789ec4d6bb6dd40bb3b413d41.mp3?d=ap&amp;assetId=2b8e23ad-e1d4-3909-be88-b508a34424c1",
+      "clean": null,
+      "feedDurationSeconds": 204,
+      "adRanges": [
+        [
+          191.9,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 4.2,
+          "title": "Kürzungen bei Wiener Kulturszene"
+        }
+      ],
+      "durationSeconds": 204,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-01T05:59:41.976Z"
+    },
     "c012affea081f80c51ce2a8f042f6705": {
       "podcastId": "handelsblatt",
       "podcast": "Handelsblatt Morning Briefing",
       "title": "Regierung: Der Streit um die Rente eskaliert / Spanien: Rechtsbündnis gewinnt bei Wahlen",
       "pubDate": "Mon, 30 Nov 2026 05:01:56 +0000",
       "audioUrl": "https://audio.podigee-cdn.net/2652054-m-495ff309b34cc89be54d69138a61af33.mp3?source=feed",
-      "clean": {
-        "url": "https://github.com/obitusde/podcasts/releases/download/audio/c012affea081f80c51ce2a8f042f6705.mp3",
-        "file": "c012affea081f80c51ce2a8f042f6705.mp3",
-        "durationSeconds": 494,
-        "chapters": [
-          {
-            "start": 4.5,
-            "title": "Themenübersicht"
-          },
-          {
-            "start": 35.97,
-            "title": "Streit um die Rente"
-          },
-          {
-            "start": 170.52,
-            "title": "Wahlen in Spanien"
-          },
-          {
-            "start": 208.9,
-            "title": "Rekorddividenden der DAX-Konzerne"
-          },
-          {
-            "start": 260.4,
-            "title": "Lieferzeiten für E-Autos"
-          },
-          {
-            "start": 314.4,
-            "title": "Möglicher Uniper-Verkauf"
-          },
-          {
-            "start": 371.2,
-            "title": "US-Debatte über KI-Konzerne"
-          },
-          {
-            "start": 435.55,
-            "title": "Krise der deutschen Bierbranche"
-          }
-        ]
-      },
+      "clean": null,
       "feedDurationSeconds": 495,
       "adRanges": [
         [
@@ -2644,54 +2767,6 @@
       "durationSeconds": 594,
       "model": "openai/whisper-large-v3",
       "detectedAt": "2026-10-29T09:40:00.029Z"
-    },
-    "3509ad87643993be355055df45d94676": {
-      "title": "Anthropic: Börsengang wird konkret / Mercedes: Sechsstellige Abfindungen für Produktionsmitarbeiter",
-      "pubDate": "Tue, 27 Oct 2026 05:05:20 +0000",
-      "audioUrl": "https://audio.podigee-cdn.net/2622454-m-b0df11b5a4520f1fa2843259bc1c6c75.mp3?source=feed",
-      "adRanges": [
-        [
-          37.9,
-          94
-        ],
-        [
-          570.7,
-          999999
-        ]
-      ],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Themenüberblick"
-        },
-        {
-          "start": 94.1,
-          "title": "Antropic Börsengang"
-        },
-        {
-          "start": 240.1,
-          "title": "Mercedes Abfindungsprogramm"
-        },
-        {
-          "start": 326.2,
-          "title": "Autoritäre Regierungssysteme"
-        },
-        {
-          "start": 399.3,
-          "title": "Zollstreit mit China"
-        },
-        {
-          "start": 462.9,
-          "title": "Erfolgsmodell Schwarzwaldmilch"
-        },
-        {
-          "start": 516.2,
-          "title": "Plastikfreies Kaugummi"
-        }
-      ],
-      "durationSeconds": 629,
-      "model": "openai/whisper-large-v3-turbo",
-      "detectedAt": "2026-10-29T09:06:32.609Z"
     }
   }
 }
