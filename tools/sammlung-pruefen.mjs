@@ -58,6 +58,7 @@ for (const q of quellen) {
     const res = await fetch(url, { redirect: 'follow' });
     const j = await res.json();
     const eps = j.episodes || [];
+    if (process.env.FIXTURE === '1') console.log('FIXTURE ' + JSON.stringify({ id: q.id, name: q.name, type: q.type || null, feed: q.feed || null, episodes: eps }));
     const imFenster = eps.filter((e) => e.pubDate && new Date(e.pubDate) >= seit);
     console.log(`${q.name}: ${eps.length} im Feed, ${imFenster.length} im Fenster${j.error ? '  FEHLER: ' + j.error : ''}`);
     imFenster.forEach((e) => alle.push({ quelle: q.name, ...e, sek: sekunden(e.duration), zeit: new Date(e.pubDate) }));

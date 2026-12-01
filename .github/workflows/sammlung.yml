@@ -14,3 +14,5 @@ jobs:
         with:
           node-version: '20'
       - run: node tools/sammlung-pruefen.mjs
+        env:
+          FIXTURE: '1'
