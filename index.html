@@ -46,7 +46,7 @@
   }
 
   header h1 {
-    font-size: 22px;
+    font-size: 25px;
     font-weight: 600;
     margin: 0 0 4px;
     letter-spacing: -0.02em;
@@ -54,7 +54,7 @@
 
   header p {
     color: var(--text-dim);
-    font-size: 13px;
+    font-size: 15px;
     margin: 0;
   }
 
@@ -107,8 +107,8 @@
   }
 
   .card img {
-    width: 56px;
-    height: 56px;
+    width: 64px;
+    height: 64px;
     border-radius: 8px;
     object-fit: cover;
     flex-shrink: 0;
@@ -123,7 +123,7 @@
   }
 
   .card-podcast {
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -135,7 +135,7 @@
   }
 
   .card-title {
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 500;
     margin: 0 0 3px;
     line-height: 1.3;
@@ -147,7 +147,7 @@
   }
 
   .card-date {
-    font-size: 12.5px;
+    font-size: 14.5px;
     color: var(--text-dim);
     margin: 0;
     display: flex;
@@ -157,7 +157,7 @@
 
   .card-listened {
     color: var(--accent);
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .card.error {
@@ -387,7 +387,7 @@
   }
 
   .seek-row .time {
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--text);
     font-variant-numeric: tabular-nums;
@@ -2666,7 +2666,16 @@ function baueSammlung(jetzt) {
   if (daten.slot === slot.id && nichtsNeues) return daten;
 
   const neuerTag = daten.tag !== slot.tag;
-  const liste = neuerTag ? [] : daten.items.slice();
+  // Beim Tageswechsel (7 Uhr) bleibt, was in der alten Liste noch weder gehört
+  // noch übersprungen war und seit gestern 15 Uhr erschienen ist. Sonst
+  // verschwindet morgens um 7 die ganze Liste, auch Beiträge von 5 Uhr, die
+  // man noch nicht gehört hat. Gehörtes, Übersprungenes und Älteres ist weg.
+  const pAlt = getPodcastState(loadAllState(), SAMMLUNG_NAME);
+  const uebernommen = neuerTag
+    ? daten.items.filter((it) => !pAlt.listened[it.guid] && !(pAlt.skipped || {})[it.guid] &&
+        new Date(it.pubDate) >= slot.seit)
+    : [];
+  const liste = neuerTag ? uebernommen.slice() : daten.items.slice();
   const altLaenge = liste.length;
 
   const heute = tagesText(jetzt || new Date());
@@ -2725,7 +2734,9 @@ function baueSammlung(jetzt) {
     // wieder versucht.
     quellen: alleDa ? quellen : (neuerTag ? [] : bekannt),
     tag: slot.tag, items: liste, gesehen,
-    kiGeprueft: neuerTag ? {} : (daten.kiGeprueft || {})
+    kiGeprueft: neuerTag
+      ? Object.fromEntries(uebernommen.filter((it) => (daten.kiGeprueft || {})[it.guid]).map((it) => [it.guid, true]))
+      : (daten.kiGeprueft || {})
   };
   speichereSammlung(ergebnis);
 
@@ -2733,11 +2744,14 @@ function baueSammlung(jetzt) {
   const pState = getPodcastState(allState, SAMMLUNG_NAME);
   if (neuerTag) {
     // Neuer Tag: von vorn. Gehört-Haken und Positionen der alten Liste
-    // brauchen wir nicht mehr, sonst wächst der Speicher von Tag zu Tag.
+    // brauchen wir nicht mehr, sonst wächst der Speicher von Tag zu Tag;
+    // übernommen werden nur die Positionen der übernommenen Beiträge.
+    const stellen = {};
+    uebernommen.forEach((it) => { if (pState.progress[it.guid]) stellen[it.guid] = pState.progress[it.guid]; });
     pState.currentIndex = 0;
     pState.listened = {};
     pState.skipped = {};
-    pState.progress = {};
+    pState.progress = stellen;
   } else if (behalten.length > 0 && altLaenge > 0) {
     // War die Liste bis zum Ende gehört, geht es beim ersten neuen Beitrag
     // weiter - sonst läge man vor dem letzten, schon gehörten.
@@ -2764,7 +2778,21 @@ function zeigeSammlung() {
     sammlungCard.istSammlung = true;
     sammlungCard.podcast = null;   // kein Feed: weder neu laden noch als Quelle zählen
     sammlungCard.dataset.podcastName = SAMMLUNG_NAME;
-    sammlungCard.addEventListener('click', () => onCardClick(sammlungCard));
+    // Kurzer Tipp spielt; langer Tipp (ca. 0,8 s) baut die Liste neu auf.
+    let langTimer = null;
+    let langGeschehen = false;
+    const langAb = () => { clearTimeout(langTimer); langTimer = null; };
+    sammlungCard.addEventListener('pointerdown', () => {
+      langGeschehen = false;
+      langAb();
+      langTimer = setTimeout(() => { langGeschehen = true; langTimer = null; sammlungNeuAufbauen(); }, 800);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => sammlungCard.addEventListener(ev, langAb));
+    sammlungCard.addEventListener('contextmenu', (e) => e.preventDefault());
+    sammlungCard.addEventListener('click', () => {
+      if (langGeschehen) { langGeschehen = false; return; }   // der lange Tipp war kein Abspielen
+      onCardClick(sammlungCard);
+    });
     // Die Sammlung ist die dritte Karte: nach den ersten beiden Podcasts der
     // Tabelle, vor allen übrigen.
     const andere = Array.from(grid.children).filter((c) => c !== sammlungCard);
@@ -2777,7 +2805,7 @@ function zeigeSammlung() {
   if (daten.items.length === 0) {
     sammlungCard.querySelector('.card-title').textContent = 'Keine neuen Beiträge';
     const stundeJetzt = new Date().getHours();
-    sammlungCard.querySelector('.card-date').textContent = 'Nächste Ergänzung um ' +
+    sammlungCard.querySelector('.card-date').textContent = 'Lange tippen: neu aufbauen · nächste Ergänzung um ' +
       (stundeJetzt >= 7 && stundeJetzt < 15 ? '15:00' : '7:00');
     // Ein leeres src zeigt das Symbol für ein kaputtes Bild - deshalb das
     // Icon der App als Platzhalter.
@@ -2847,6 +2875,7 @@ function sammlungBrauchtKi() {
  * kürzere, sonst der frühere. Gehörte Beiträge werden nie entfernt.
  * Klappt es nicht, bleibt die Liste wie sie ist (nur Titel-Regel).
  */
+const SAMMLUNG_KI_MAX_GRUPPE = 3;   // grössere Gruppen der KI gelten als Fehler
 let sammlungKiLaeuft = false;
 let sammlungKiPauseBis = 0;   // nach einem Fehler nicht alle 3 Minuten neu versuchen
 async function sortiereSammlungMitKi() {
@@ -2888,6 +2917,12 @@ async function sortiereSammlungMitKi() {
     antwort.groups.forEach((gruppe) => {
       const nrn = gruppe.map(Number).filter((n) => liste[n]);
       if (nrn.length < 2) return;
+      // Schutz: Eine Gruppe von mehr als 3 Beiträgen ist verdächtig (dasselbe
+      // Thema steckt selten in vier Beiträgen) - eine solche Antwort ignorieren.
+      if (nrn.length > SAMMLUNG_KI_MAX_GRUPPE) {
+        console.log('Sammlung KI: Gruppe mit ' + nrn.length + ' Beiträgen ignoriert');
+        return;
+      }
       nrn.sort(vergleiche);
       nrn.slice(1).forEach((n) => {
         if (!gehoert(liste[n])) {
@@ -2896,6 +2931,13 @@ async function sortiereSammlungMitKi() {
         }
       });
     });
+
+    // Schutz: Entfernt die KI mehr als ein Drittel der Liste, stimmt etwas
+    // nicht - dann zählt ihre Antwort nicht, und es bleibt alles.
+    if (Object.keys(raus).length > liste.length / 3) {
+      console.log('Sammlung KI: ' + Object.keys(raus).length + ' von ' + liste.length + ' Beiträgen sollten raus - Antwort verworfen');
+      Object.keys(raus).forEach((g) => delete raus[g]);
+    }
 
     const nachher = ladeSammlung();   // die Liste kann inzwischen gewachsen sein
     liste.forEach((it) => { nachher.kiGeprueft[it.guid] = true; });
@@ -2908,6 +2950,28 @@ async function sortiereSammlungMitKi() {
     sammlungKiLaeuft = false;
   }
   zeigeSammlungAnzeige();
+}
+
+/**
+ * Setzt die Sammlung zurück und holt alles neu: Liste, Gedächtnis (was schon
+ * gesehen war), gehört/übersprungen und Positionen. Für den Fall, dass die
+ * Liste leer oder falsch ist (langer Tipp auf die Karte). Kostet nichts: die
+ * KI läuft danach nur, wenn schon ein "Ja" gilt.
+ */
+function sammlungNeuAufbauen() {
+  try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
+  if (activeCard === sammlungCard) { audio.pause(); activeEpisodeEnded = true; hidePlayerBar(); }
+  try { localStorage.removeItem(SAMMLUNG_KEY); } catch (e) {}
+  const allState = loadAllState();
+  delete allState[SAMMLUNG_NAME];
+  saveAllState(allState);
+  sammlungKiPauseBis = 0;
+  zeigeSammlung();
+  const n = sammlungCard && sammlungCard.episodes ? sammlungCard.episodes.length : 0;
+  zeigeBanner('fertig', 'Sammlung neu aufgebaut<span class="klein">' + n + ' Beiträge · zum Schliessen tippen</span>');
+  const banner = document.getElementById('analyse-banner');
+  banner.onclick = verbergeBanner;
+  analyseBannerTimer = setTimeout(verbergeBanner, 8000);
 }
 
 // Nur neu anzeigen (ohne erneut zu bauen oder die KI anzustossen).

@@ -400,6 +400,17 @@ dazwischen.
   morgens ungehört blieb, ist mittags noch da. Erst am nächsten Morgen um
   7:00 beginnt eine neue Liste; die alte ist dann weg, auch Ungehörtes.
   Vor 7:00 gilt noch die Liste von gestern.
+- **Am Tageswechsel (7:00) bleibt Ungehörtes.** Was in der alten Liste weder
+  gehört noch übersprungen war und seit gestern 15:00 erschienen ist, kommt in
+  die neue Liste. Gehörtes, Übersprungenes und Älteres ist weg. (Vorher wurde
+  die Liste um 7:00 ganz geleert: Wer morgens vor 7:00 hörte, hatte danach
+  fast nichts mehr.)
+- **Langer Tipp auf die Karte** (etwa 0,8 Sekunden) setzt die Sammlung zurück
+  und holt alles neu, für den Fall, dass sie leer oder falsch ist. Kostet
+  nichts. Ein kurzer Tipp spielt wie bisher.
+- **KI-Schutz:** Die KI-Aussortierung nach dem Ja ignoriert Gruppen mit mehr
+  als 3 Beiträgen, und entfernt sie mehr als ein Drittel der Liste, gilt ihre
+  Antwort nicht.
 - **Reihenfolge:** älteste zuerst, wie der Tag verlaufen ist. Neues hängt
   hinten an.
 - **Zeitfenster:** Aufgenommen wird, was seit gestern 15:00 erschienen ist.
