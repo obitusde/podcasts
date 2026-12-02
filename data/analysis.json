@@ -1,6 +1,203 @@
 {
-  "updatedAt": "2026-12-01T06:01:42.997Z",
+  "updatedAt": "2026-12-02T06:07:42.604Z",
   "episodes": {
+    "db0fd03b-6ea6-34a5-926e-63d56fd2e295": {
+      "podcastId": "echo-der-zeit",
+      "podcast": "Echo der Zeit",
+      "title": "Ousman Sonko zu lebenslanger Haft verurteilt",
+      "pubDate": "Tue, 01 Dec 2026 18:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/12/Echo_der_Zeit_radio_AUDI20261201_RS_0074_976eb23fba2848d88470413c83e0e638.mp3?d=ap&amp;assetId=db0fd03b-6ea6-34a5-926e-63d56fd2e295",
+      "clean": null,
+      "feedDurationSeconds": 2490,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Themenübersicht"
+        },
+        {
+          "start": 102.069542,
+          "title": "Urteil gegen Osman Sonko"
+        },
+        {
+          "start": 353.633687,
+          "title": "Nachrichtenübersicht"
+        },
+        {
+          "start": 671.8833960000001,
+          "title": "Moscheeschliessung Neuhausen"
+        },
+        {
+          "start": 996.7,
+          "title": "Debatte über das Bundesbudget"
+        },
+        {
+          "start": 1188.712583,
+          "title": "Portrait Michael Graber"
+        },
+        {
+          "start": 1547.423104,
+          "title": "Hearings der SVP-Kandidaten"
+        },
+        {
+          "start": 1793.3,
+          "title": "Luftangriffe auf Kiew"
+        },
+        {
+          "start": 1951.1532710000001,
+          "title": "Wahlreform in Indien"
+        },
+        {
+          "start": 2240.66675,
+          "title": "Zeitung Le Temps nutzt KI"
+        }
+      ],
+      "durationSeconds": 2489,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-02T06:07:41.458Z"
+    },
+    "ff7554d8b6cca931e7916004ba5539e4": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Ford ist nicht der letzte Kahlschlag in der Autoindustrie",
+      "pubDate": "Wed, 02 Dec 2026 04:53:29 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2657645-m-9f4b3bf664b3fbc1db88e0fe555ec937.mp3?source=feed",
+      "clean": {
+        "url": "https://github.com/obitusde/podcasts/releases/download/audio/ff7554d8b6cca931e7916004ba5539e4.mp3",
+        "file": "ff7554d8b6cca931e7916004ba5539e4.mp3",
+        "durationSeconds": 480,
+        "chapters": [
+          {
+            "start": 4.6,
+            "title": "Themenübersicht"
+          },
+          {
+            "start": 35.68,
+            "title": "Stellenabbau bei Ford in Köln"
+          },
+          {
+            "start": 178.6,
+            "title": "Warren Buffett ist tot"
+          },
+          {
+            "start": 241,
+            "title": "Angst vor der Zinsfalle"
+          },
+          {
+            "start": 282.4,
+            "title": "Streit über Rente mit 63"
+          },
+          {
+            "start": 306.18,
+            "title": "Einigung auf Spritpreisdeckel"
+          },
+          {
+            "start": 330.93,
+            "title": "Wirtschaftswachstum in Indien"
+          },
+          {
+            "start": 388.6,
+            "title": "Kursverlust beim Bitcoin"
+          },
+          {
+            "start": 435.46,
+            "title": "Kunst in Florenz"
+          }
+        ]
+      },
+      "feedDurationSeconds": 513,
+      "adRanges": [
+        [
+          479.9,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 4.6,
+          "title": "Themenübersicht"
+        },
+        {
+          "start": 35.679615000000005,
+          "title": "Stellenabbau bei Ford in Köln"
+        },
+        {
+          "start": 178.60081599999998,
+          "title": "Warren Buffett ist tot"
+        },
+        {
+          "start": 241,
+          "title": "Angst vor der Zinsfalle"
+        },
+        {
+          "start": 282.4,
+          "title": "Streit über Rente mit 63"
+        },
+        {
+          "start": 306.17678,
+          "title": "Einigung auf Spritpreisdeckel"
+        },
+        {
+          "start": 330.927528,
+          "title": "Wirtschaftswachstum in Indien"
+        },
+        {
+          "start": 388.6,
+          "title": "Kursverlust beim Bitcoin"
+        },
+        {
+          "start": 435.455397,
+          "title": "Kunst in Florenz"
+        }
+      ],
+      "durationSeconds": 513,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-02T06:06:19.849Z"
+    },
+    "50d0b394-3539-3ad6-ba0f-1e46b5cdf94b": {
+      "podcastId": "heutemorgen",
+      "podcast": "HeuteMorgen",
+      "title": "JSVP schliesst weitere Mitglieder aus",
+      "pubDate": "Wed, 02 Dec 2026 06:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/HeuteMorgen_radio/2026/12/HeuteMorgen_radio_AUDI20261202_NR_0032_a5ed5c1a290b44078484bfe198e7a48d.mp3?d=ap&amp;assetId=50d0b394-3539-3ad6-ba0f-1e46b5cdf94b",
+      "clean": null,
+      "feedDurationSeconds": 617,
+      "adRanges": [
+        [
+          598.6,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Ausschluss bei der Jungen SVP"
+        },
+        {
+          "start": 169.92593699999998,
+          "title": "Tod von Investor Warren Buffett"
+        },
+        {
+          "start": 354.60325,
+          "title": "Schwerer Sturm in Kalifornien"
+        },
+        {
+          "start": 397.3,
+          "title": "Kim Jong-un reist nach China"
+        },
+        {
+          "start": 428,
+          "title": "Frauenfussball: Niederlage im Playoff"
+        },
+        {
+          "start": 525.7712290000001,
+          "title": "Schweizer Fussballcup: Resultate"
+        }
+      ],
+      "durationSeconds": 617,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-02T06:05:37.363Z"
+    },
     "d1f8000c-7826-332a-99ca-c01c2a2a0bd1": {
       "podcastId": "echo-der-zeit",
       "podcast": "Echo der Zeit",
@@ -50,45 +247,7 @@
       "title": "Raumfahrt: Der große Plan von Isar Aerospace / Kraftwerke: Die große Posse um die Bundesnetzagentur",
       "pubDate": "Tue, 01 Dec 2026 05:02:11 +0000",
       "audioUrl": "https://audio.podigee-cdn.net/2657644-m-ed62e6c17fcf3da35ca1ec172d315802.mp3?source=feed",
-      "clean": {
-        "url": "https://github.com/obitusde/podcasts/releases/download/audio/92e49b497e41d65fb026b30447c06a46.mp3",
-        "file": "92e49b497e41d65fb026b30447c06a46.mp3",
-        "durationSeconds": 525,
-        "chapters": [
-          {
-            "start": 4.5,
-            "title": "Themen der Sendung"
-          },
-          {
-            "start": 38.04,
-            "title": "Große Pläne von ESA Aerospace"
-          },
-          {
-            "start": 165.3,
-            "title": "Posse um die Bundesnetzagentur"
-          },
-          {
-            "start": 230.2,
-            "title": "Drohnenabwehr für Unternehmen"
-          },
-          {
-            "start": 281.27,
-            "title": "EZB-Zinsen und Inflation"
-          },
-          {
-            "start": 333.6,
-            "title": "Nvidia-Chef vor dem US-Kongress"
-          },
-          {
-            "start": 402.7,
-            "title": "Wirtschaftsstrategie der Grünen"
-          },
-          {
-            "start": 484.19,
-            "title": "Vitamin-Gummibärchen aus Malta"
-          }
-        ]
-      },
+      "clean": null,
       "feedDurationSeconds": 552,
       "adRanges": [
         [
@@ -2609,164 +2768,6 @@
       "durationSeconds": 2568,
       "model": "openai/whisper-large-v3",
       "detectedAt": "2026-10-29T22:45:01.325Z"
-    },
-    "38e16133-0dc4-38ad-b831-329ec32eae10": {
-      "podcastId": "echo-der-zeit",
-      "podcast": "Echo der Zeit",
-      "title": "Schweres Zugunglück in Spanien wirft viele Fragen auf",
-      "pubDate": "Wed, 28 Oct 2026 18:00:00 +0100",
-      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/10/Echo_der_Zeit_radio_AUDI20261028_RS_0060_32eb3791eaaa47c2af59a690e01ce262.mp3?d=ap&amp;assetId=38e16133-0dc4-38ad-b831-329ec32eae10",
-      "clean": null,
-      "feedDurationSeconds": 2551,
-      "adRanges": [],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Themenübersicht"
-        },
-        {
-          "start": 101.9,
-          "title": "Zugunglück in Spanien"
-        },
-        {
-          "start": 275.991104,
-          "title": "Nachrichtenübersicht"
-        },
-        {
-          "start": 540.4,
-          "title": "Wahl in Israel"
-        },
-        {
-          "start": 1175.6911460000001,
-          "title": "Nachfolge des UNO-Generalsekretärs"
-        },
-        {
-          "start": 1343.715729,
-          "title": "Britisches Budget"
-        },
-        {
-          "start": 1632.5,
-          "title": "Schweizer Luftabwehr"
-        },
-        {
-          "start": 1820.417667,
-          "title": "Missbrauch in der Kirche"
-        },
-        {
-          "start": 2151.8,
-          "title": "US-Zwischenwahlen"
-        }
-      ],
-      "durationSeconds": 2550,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-10-29T14:33:49.574Z"
-    },
-    "62faa662abdc627404ef0d5e582d2174": {
-      "podcast": "Handelsblatt Morning Briefing",
-      "title": "Bundespräsident: Warum der Kanzler kein Staatsoberhaupt findet",
-      "pubDate": "Thu, 29 Oct 2026 04:52:07 +0000",
-      "audioUrl": "https://audio.podigee-cdn.net/2622456-m-e7963c15f712e81019cf34f2b65a0bb1.mp3?source=feed",
-      "clean": null,
-      "feedDurationSeconds": 506,
-      "adRanges": [
-        [
-          37.7,
-          108.7
-        ],
-        [
-          574.5,
-          999999
-        ]
-      ],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Themenüberblick"
-        },
-        {
-          "start": 108.713696,
-          "title": "Nachfolge des Bundespräsidenten"
-        },
-        {
-          "start": 248.2,
-          "title": "Zinsentscheide von Fed und EZB"
-        },
-        {
-          "start": 301.7,
-          "title": "Ergebnisse der Großbanken"
-        },
-        {
-          "start": 355.7,
-          "title": "Gesundheitspolitik und Zuzahlungen"
-        },
-        {
-          "start": 417.5,
-          "title": "Zweifel an Audi-Deal mit Trump"
-        },
-        {
-          "start": 472.3,
-          "title": "Zahlen von Alphabet und Microsoft"
-        },
-        {
-          "start": 524.71585,
-          "title": "Anekdote zu Weinpreisen"
-        }
-      ],
-      "durationSeconds": 604,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-10-29T12:44:14.754Z"
-    },
-    "75be7f726ec71e51c3d61106f50501e0": {
-      "title": "Israel: Ein Land, zwei Wirklichkeiten / Handel: Merz für Freihandel mit Asien",
-      "pubDate": "Wed, 28 Oct 2026 04:52:59 +0000",
-      "audioUrl": "https://audio.podigee-cdn.net/2622455-m-7e234179e43d04e3d8a140fed5cdc025.mp3?source=feed",
-      "adRanges": [
-        [
-          38.9,
-          94.1
-        ],
-        [
-          566.4,
-          999999
-        ]
-      ],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Themenüberblick"
-        },
-        {
-          "start": 94.2,
-          "title": "Israel"
-        },
-        {
-          "start": 217.4,
-          "title": "Freihandel mit Asien"
-        },
-        {
-          "start": 292.2,
-          "title": "US-Zwischenwahlen"
-        },
-        {
-          "start": 365.5,
-          "title": "E.ON"
-        },
-        {
-          "start": 436.6,
-          "title": "Mercedes-Gewinnwarnung"
-        },
-        {
-          "start": 478.9,
-          "title": "Börsenhandel rund um die Uhr"
-        },
-        {
-          "start": 520.2,
-          "title": "Zubetonierter Gästeblock"
-        }
-      ],
-      "durationSeconds": 594,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-10-29T09:40:00.029Z"
     }
   }
 }
