@@ -1,6 +1,179 @@
 {
-  "updatedAt": "2026-12-02T06:07:42.604Z",
+  "updatedAt": "2026-12-07T06:17:24.943Z",
   "episodes": {
+    "dc09ed10-1762-3c5c-8377-f9ccec90703d": {
+      "podcastId": "echo-der-zeit",
+      "podcast": "Echo der Zeit",
+      "title": "Nach Grabers Rücktritt will SVP neues Ticket beraten",
+      "pubDate": "Sun, 06 Dec 2026 18:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/12/Echo_der_Zeit_radio_AUDI20261206_RS_0043_1a4bbe2221744731a85503cb46e7e8c6.mp3?d=ap&amp;assetId=dc09ed10-1762-3c5c-8377-f9ccec90703d",
+      "clean": null,
+      "feedDurationSeconds": 1522,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0.8,
+          "title": "Themen der Sendung"
+        },
+        {
+          "start": 82.904083,
+          "title": "SVP: Rückzug von Michael Graber"
+        },
+        {
+          "start": 566.454833,
+          "title": "Nachrichtenübersicht"
+        },
+        {
+          "start": 928.3384580000001,
+          "title": "USA: Hinrichtung Fort-Hood-Täter"
+        },
+        {
+          "start": 1177.424021,
+          "title": "Spannungen in der Ostsee"
+        }
+      ],
+      "durationSeconds": 1521,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-07T06:17:23.815Z"
+    },
+    "203e087625cb5bbbf4822ca98eba3c6c": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Das Ende der 35-Stunden-Woche ist erst der Anfang der Zumutungen",
+      "pubDate": "Mon, 07 Dec 2026 04:56:41 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2657648-m-292cdd6701e07041c7d2c901aaa709b3.mp3?source=feed",
+      "clean": {
+        "url": "https://github.com/obitusde/podcasts/releases/download/audio/203e087625cb5bbbf4822ca98eba3c6c.mp3",
+        "file": "203e087625cb5bbbf4822ca98eba3c6c.mp3",
+        "durationSeconds": 529,
+        "chapters": [
+          {
+            "start": 4.6,
+            "title": "Themenübersicht"
+          },
+          {
+            "start": 38.68,
+            "title": "Mercedes schafft 35-Stunden-Woche ab"
+          },
+          {
+            "start": 146.34,
+            "title": "BDI fordert Draghi-Bericht"
+          },
+          {
+            "start": 211.8,
+            "title": "Politisches Chaos in Sachsen-Anhalt"
+          },
+          {
+            "start": 269,
+            "title": "Parteitag der Grünen"
+          },
+          {
+            "start": 329.4,
+            "title": "Mögliches Ende der Ära Netanjahu"
+          },
+          {
+            "start": 374.3,
+            "title": "Sabine Herold fordert Steuerreform"
+          },
+          {
+            "start": 452.4,
+            "title": "Neuauflage von Wetten, dass..?"
+          }
+        ]
+      },
+      "feedDurationSeconds": 499,
+      "adRanges": [
+        [
+          35.7,
+          90.2
+        ],
+        [
+          583.3,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 4.6,
+          "title": "Themenübersicht"
+        },
+        {
+          "start": 93.17505700000001,
+          "title": "Mercedes schafft 35-Stunden-Woche ab"
+        },
+        {
+          "start": 200.838866,
+          "title": "BDI fordert Draghi-Bericht"
+        },
+        {
+          "start": 266.3,
+          "title": "Politisches Chaos in Sachsen-Anhalt"
+        },
+        {
+          "start": 323.5,
+          "title": "Parteitag der Grünen"
+        },
+        {
+          "start": 383.9,
+          "title": "Mögliches Ende der Ära Netanjahu"
+        },
+        {
+          "start": 428.8,
+          "title": "Sabine Herold fordert Steuerreform"
+        },
+        {
+          "start": 506.9,
+          "title": "Neuauflage von Wetten, dass..?"
+        }
+      ],
+      "durationSeconds": 593,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-07T06:16:47.163Z"
+    },
+    "536a41f9-bb54-3d52-8924-2473b6f79c5c": {
+      "podcastId": "heutemorgen",
+      "podcast": "HeuteMorgen",
+      "title": "Wer rückt nach aufs Bundesratsticket?",
+      "pubDate": "Mon, 07 Dec 2026 06:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/HeuteMorgen_radio/2026/12/HeuteMorgen_radio_AUDI20261207_NR_0060_2bb853e0eeb647fcad91d6f4c5f8a26c.mp3?d=ap&amp;assetId=536a41f9-bb54-3d52-8924-2473b6f79c5c",
+      "clean": null,
+      "feedDurationSeconds": 769,
+      "adRanges": [
+        [
+          750.8,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "SVP-Kandidatur für Bundesrat"
+        },
+        {
+          "start": 370.802417,
+          "title": "Absage für SVP-Nationalrat"
+        },
+        {
+          "start": 416.20043699999997,
+          "title": "Regierungsbildung in Israel"
+        },
+        {
+          "start": 550.633458,
+          "title": "SIPRI-Bericht Rüstungsindustrie"
+        },
+        {
+          "start": 588,
+          "title": "Cyberangriff bei LG Energy"
+        },
+        {
+          "start": 621.5,
+          "title": "EM-Auslosung für die Schweiz"
+        }
+      ],
+      "durationSeconds": 769,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-07T06:15:58.778Z"
+    },
     "db0fd03b-6ea6-34a5-926e-63d56fd2e295": {
       "podcastId": "echo-der-zeit",
       "podcast": "Echo der Zeit",
@@ -62,49 +235,7 @@
       "title": "Ford ist nicht der letzte Kahlschlag in der Autoindustrie",
       "pubDate": "Wed, 02 Dec 2026 04:53:29 +0000",
       "audioUrl": "https://audio.podigee-cdn.net/2657645-m-9f4b3bf664b3fbc1db88e0fe555ec937.mp3?source=feed",
-      "clean": {
-        "url": "https://github.com/obitusde/podcasts/releases/download/audio/ff7554d8b6cca931e7916004ba5539e4.mp3",
-        "file": "ff7554d8b6cca931e7916004ba5539e4.mp3",
-        "durationSeconds": 480,
-        "chapters": [
-          {
-            "start": 4.6,
-            "title": "Themenübersicht"
-          },
-          {
-            "start": 35.68,
-            "title": "Stellenabbau bei Ford in Köln"
-          },
-          {
-            "start": 178.6,
-            "title": "Warren Buffett ist tot"
-          },
-          {
-            "start": 241,
-            "title": "Angst vor der Zinsfalle"
-          },
-          {
-            "start": 282.4,
-            "title": "Streit über Rente mit 63"
-          },
-          {
-            "start": 306.18,
-            "title": "Einigung auf Spritpreisdeckel"
-          },
-          {
-            "start": 330.93,
-            "title": "Wirtschaftswachstum in Indien"
-          },
-          {
-            "start": 388.6,
-            "title": "Kursverlust beim Bitcoin"
-          },
-          {
-            "start": 435.46,
-            "title": "Kunst in Florenz"
-          }
-        ]
-      },
+      "clean": null,
       "feedDurationSeconds": 513,
       "adRanges": [
         [
@@ -2622,152 +2753,6 @@
       "durationSeconds": 1622,
       "model": "openai/whisper-large-v3",
       "detectedAt": "2026-10-31T21:30:44.110Z"
-    },
-    "401e72b1-ca39-3c04-8ba6-ad3667599a19": {
-      "podcastId": "echo-der-zeit",
-      "podcast": "Echo der Zeit",
-      "title": "Bericht belastet Ruag nach Leopard-Geschäft",
-      "pubDate": "Fri, 30 Oct 2026 18:00:00 +0100",
-      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/10/Echo_der_Zeit_radio_AUDI20261030_RS_0047_068cb797d4f04fb5bc6cb1e0e3d93eec.mp3?d=ap&amp;assetId=401e72b1-ca39-3c04-8ba6-ad3667599a19",
-      "clean": null,
-      "feedDurationSeconds": 2585,
-      "adRanges": [],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Themenübersicht"
-        },
-        {
-          "start": 115.70043700000001,
-          "title": "Verfehlungen beim Rüstungsbetrieb RUAG"
-        },
-        {
-          "start": 378.3,
-          "title": "Nachrichtenübersicht"
-        },
-        {
-          "start": 622.4,
-          "title": "Freihandelsabkommen Schweiz-China"
-        },
-        {
-          "start": 1285.643125,
-          "title": "EU-Rüstungsfinanzierung"
-        },
-        {
-          "start": 1670.7,
-          "title": "Allianz zwischen EU und Kanada"
-        },
-        {
-          "start": 1919.2,
-          "title": "Rückkehr Machados nach Venezuela"
-        },
-        {
-          "start": 2251.1,
-          "title": "Frauen in der Landwirtschaft"
-        }
-      ],
-      "durationSeconds": 2584,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-10-30T22:16:36.955Z"
-    },
-    "91f8e152df748fd5ebd5ec0fed5a6c4f": {
-      "podcastId": "handelsblatt",
-      "podcast": "Handelsblatt Morning Briefing",
-      "title": "Wie die KI-Kosten an der Börse Milliarden vernichten",
-      "pubDate": "Fri, 30 Oct 2026 04:57:23 +0000",
-      "audioUrl": "https://audio.podigee-cdn.net/2622457-m-f921c76c437ca54ffa2181f34bff12df.mp3?source=feed",
-      "clean": null,
-      "feedDurationSeconds": 529,
-      "adRanges": [
-        [
-          527.3,
-          999999
-        ]
-      ],
-      "chapters": [
-        {
-          "start": 4.5,
-          "title": "Themenübersicht"
-        },
-        {
-          "start": 32.323787,
-          "title": "KI-Kosten belasten Tech-Aktien"
-        },
-        {
-          "start": 168.58346899999998,
-          "title": "NVIDIA-Gründer Jensen Huang"
-        },
-        {
-          "start": 243.49455799999998,
-          "title": "Lagarde-Rücktritt bei der EZB"
-        },
-        {
-          "start": 324.1,
-          "title": "US-Zwischenwahlen und Schulden"
-        },
-        {
-          "start": 376.7,
-          "title": "Dokumentenaffäre der Linken"
-        },
-        {
-          "start": 420.214739,
-          "title": "Firmennachfolge statt Neugründung"
-        },
-        {
-          "start": 474.1,
-          "title": "Der letzte Optimist im Kanzleramt"
-        }
-      ],
-      "durationSeconds": 529,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-10-30T08:38:53.001Z"
-    },
-    "6a832de2-e470-3517-b34d-6d2eaf163c02": {
-      "podcastId": "echo-der-zeit",
-      "podcast": "Echo der Zeit",
-      "title": "SBB-Kadermann wegen Betrug zu Freiheitstrafe verurteilt",
-      "pubDate": "Thu, 29 Oct 2026 18:00:00 +0100",
-      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/10/Echo_der_Zeit_radio_AUDI20261029_RS_0066_e30838e366964e74ab30f8fb67d77764.mp3?d=ap&amp;assetId=6a832de2-e470-3517-b34d-6d2eaf163c02",
-      "clean": null,
-      "feedDurationSeconds": 2568,
-      "adRanges": [],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Betrugsprozess gegen SBB-Manager"
-        },
-        {
-          "start": 332.421521,
-          "title": "Nachrichtenübersicht"
-        },
-        {
-          "start": 681.188562,
-          "title": "Reparationen für Sklavenhandel"
-        },
-        {
-          "start": 1242.3,
-          "title": "Waffenruhe in der Ukraine"
-        },
-        {
-          "start": 1500.4,
-          "title": "Vorzeitiger Abtritt von EZB-Chefin"
-        },
-        {
-          "start": 1717.237812,
-          "title": "Zugunglück und Proteste in Spanien"
-        },
-        {
-          "start": 1946.1,
-          "title": "Hohe Medikamentenpreise"
-        },
-        {
-          "start": 2222.7,
-          "title": "Zertifikatehandel für Artenschutz"
-        }
-      ],
-      "durationSeconds": 2568,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-10-29T22:45:01.325Z"
     }
   }
 }
