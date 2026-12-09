@@ -1,6 +1,195 @@
 {
-  "updatedAt": "2026-12-07T06:17:24.943Z",
+  "updatedAt": "2026-12-09T05:56:00.950Z",
   "episodes": {
+    "0ad529a7-22b2-3a7f-b7a2-8fdda99f20ea": {
+      "podcastId": "echo-der-zeit",
+      "podcast": "Echo der Zeit",
+      "title": "AfD übernimmt Regierungsführung in Sachsen-Anhalt",
+      "pubDate": "Tue, 08 Dec 2026 18:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/12/Echo_der_Zeit_radio_AUDI20261208_RS_0049_e4b228cccc24448e83251182b06c51a1.mp3?d=ap&amp;assetId=0ad529a7-22b2-3a7f-b7a2-8fdda99f20ea",
+      "clean": null,
+      "feedDurationSeconds": 2440,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Themenüberblick"
+        },
+        {
+          "start": 21.1,
+          "title": "Wahl von AfD-Ministerpräsident"
+        },
+        {
+          "start": 818.7001250000001,
+          "title": "Nachrichtenübersicht"
+        },
+        {
+          "start": 1146.0713540000002,
+          "title": "Hearings zur Bundesratswahl"
+        },
+        {
+          "start": 1633.8,
+          "title": "Affäre am Bundesgericht"
+        },
+        {
+          "start": 1783.920708,
+          "title": "Polens Außenminister Sikorski"
+        },
+        {
+          "start": 2143.9,
+          "title": "Filmfestival in Havanna"
+        }
+      ],
+      "durationSeconds": 2440,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-09T05:55:59.558Z"
+    },
+    "47b83ee99954d8a4b90d45113438ccb1": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Der CDU bleiben jetzt zwei Jahre Zeit, sich neu zu erfinden",
+      "pubDate": "Wed, 09 Dec 2026 04:56:23 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2663848-m-27e9f1fdecb5c6c30d26f0529c79b51e.mp3?source=feed",
+      "clean": {
+        "url": "https://github.com/obitusde/podcasts/releases/download/audio/47b83ee99954d8a4b90d45113438ccb1.mp3",
+        "file": "47b83ee99954d8a4b90d45113438ccb1.mp3",
+        "durationSeconds": 499,
+        "chapters": [
+          {
+            "start": 4.5,
+            "title": "Themen der Sendung"
+          },
+          {
+            "start": 40.25,
+            "title": "Ministerpräsidentenwahl in Magdeburg"
+          },
+          {
+            "start": 183.7,
+            "title": "Verschobene Rentenreform"
+          },
+          {
+            "start": 232.3,
+            "title": "Stellenabbau bei VW"
+          },
+          {
+            "start": 305.5,
+            "title": "Urteil zu Aktienverlusten"
+          },
+          {
+            "start": 380.4,
+            "title": "Apples Standorte in Deutschland"
+          },
+          {
+            "start": 420.96,
+            "title": "Chinas Rekord-Handelsüberschuss"
+          },
+          {
+            "start": 458.74,
+            "title": "Feiertagseffekt 2027"
+          }
+        ]
+      },
+      "feedDurationSeconds": 495,
+      "adRanges": [
+        [
+          37,
+          100.9
+        ],
+        [
+          563.1,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 4.5,
+          "title": "Themen der Sendung"
+        },
+        {
+          "start": 104.146485,
+          "title": "Ministerpräsidentenwahl in Magdeburg"
+        },
+        {
+          "start": 247.6,
+          "title": "Verschobene Rentenreform"
+        },
+        {
+          "start": 296.200091,
+          "title": "Stellenabbau bei VW"
+        },
+        {
+          "start": 369.4,
+          "title": "Urteil zu Aktienverlusten"
+        },
+        {
+          "start": 444.3,
+          "title": "Apples Standorte in Deutschland"
+        },
+        {
+          "start": 484.86265299999997,
+          "title": "Chinas Rekord-Handelsüberschuss"
+        },
+        {
+          "start": 522.6371200000001,
+          "title": "Feiertagseffekt 2027"
+        }
+      ],
+      "durationSeconds": 599,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-09T05:54:58.826Z"
+    },
+    "58e16416-10fb-38a9-889e-20cac330d154": {
+      "podcastId": "heutemorgen",
+      "podcast": "HeuteMorgen",
+      "title": "Letzte Absprachen: Wer wird heute Bundesrat?",
+      "pubDate": "Wed, 09 Dec 2026 06:00:00 +0100",
+      "audioUrl": "https://download-media.srf.ch/world/audio/HeuteMorgen_radio/2026/12/HeuteMorgen_radio_AUDI20261209_NR_0064_96def64598b44a42a999c2ab3eb39187.mp3?d=ap&amp;assetId=58e16416-10fb-38a9-889e-20cac330d154",
+      "clean": null,
+      "feedDurationSeconds": 713,
+      "adRanges": [
+        [
+          694.3,
+          999999
+        ]
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Themenübersicht"
+        },
+        {
+          "start": 53.9,
+          "title": "Wahl in den Bundesrat"
+        },
+        {
+          "start": 485.6,
+          "title": "Regierungskrise in Israel"
+        },
+        {
+          "start": 533.357958,
+          "title": "Houthi-Angriffe auf Riad"
+        },
+        {
+          "start": 569.824792,
+          "title": "Ermittlungen in Grossbritannien"
+        },
+        {
+          "start": 606.4,
+          "title": "Proteste gegen Sparpläne in Genf"
+        },
+        {
+          "start": 639.2216870000001,
+          "title": "Google-Jahresrückblick Schweiz"
+        },
+        {
+          "start": 672.887875,
+          "title": "Börse und Kurse"
+        }
+      ],
+      "durationSeconds": 713,
+      "model": "openai/whisper-large-v3",
+      "detectedAt": "2026-12-09T05:54:05.553Z"
+    },
     "dc09ed10-1762-3c5c-8377-f9ccec90703d": {
       "podcastId": "echo-der-zeit",
       "podcast": "Echo der Zeit",
@@ -42,45 +231,7 @@
       "title": "Das Ende der 35-Stunden-Woche ist erst der Anfang der Zumutungen",
       "pubDate": "Mon, 07 Dec 2026 04:56:41 +0000",
       "audioUrl": "https://audio.podigee-cdn.net/2657648-m-292cdd6701e07041c7d2c901aaa709b3.mp3?source=feed",
-      "clean": {
-        "url": "https://github.com/obitusde/podcasts/releases/download/audio/203e087625cb5bbbf4822ca98eba3c6c.mp3",
-        "file": "203e087625cb5bbbf4822ca98eba3c6c.mp3",
-        "durationSeconds": 529,
-        "chapters": [
-          {
-            "start": 4.6,
-            "title": "Themenübersicht"
-          },
-          {
-            "start": 38.68,
-            "title": "Mercedes schafft 35-Stunden-Woche ab"
-          },
-          {
-            "start": 146.34,
-            "title": "BDI fordert Draghi-Bericht"
-          },
-          {
-            "start": 211.8,
-            "title": "Politisches Chaos in Sachsen-Anhalt"
-          },
-          {
-            "start": 269,
-            "title": "Parteitag der Grünen"
-          },
-          {
-            "start": 329.4,
-            "title": "Mögliches Ende der Ära Netanjahu"
-          },
-          {
-            "start": 374.3,
-            "title": "Sabine Herold fordert Steuerreform"
-          },
-          {
-            "start": 452.4,
-            "title": "Neuauflage von Wetten, dass..?"
-          }
-        ]
-      },
+      "clean": null,
       "feedDurationSeconds": 499,
       "adRanges": [
         [
@@ -2632,127 +2783,6 @@
       "durationSeconds": 591,
       "model": "openai/whisper-large-v3",
       "detectedAt": "2026-11-02T10:35:31.702Z"
-    },
-    "0a2dbbbd-6f31-335c-ba5e-9a038771f3ba": {
-      "podcastId": "echo-der-zeit",
-      "podcast": "Echo der Zeit",
-      "title": "Schwere Verwüstungen nach Jugend-Demonstrationen in der Schweiz",
-      "pubDate": "Sun, 01 Nov 2026 18:00:00 +0100",
-      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/11/Echo_der_Zeit_radio_AUDI20261101_RS_0072_342f1263691a49f4916e7ee0ec7aab40.mp3?d=ap&amp;assetId=0a2dbbbd-6f31-335c-ba5e-9a038771f3ba",
-      "clean": null,
-      "feedDurationSeconds": 1754,
-      "adRanges": [],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Nachrichtenübersicht"
-        },
-        {
-          "start": 435.027021,
-          "title": "Proteste der Generation Z in Europa"
-        },
-        {
-          "start": 748.3,
-          "title": "Handelsabkommen Schweiz-China"
-        },
-        {
-          "start": 1028.6,
-          "title": "Lage in Brasilien nach der Wahl"
-        },
-        {
-          "start": 1370.7,
-          "title": "Proteste gegen KI-Rechenzentren"
-        }
-      ],
-      "durationSeconds": 1754,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-11-01T22:00:08.157Z"
-    },
-    "3bdea0fd-6c40-3359-a502-89ccabb9ac33": {
-      "podcastId": "echo-der-zeit",
-      "podcast": "Echo der Zeit",
-      "title": "International: Venezuela und das Öl: Droht ein neuer Machtkampf?",
-      "pubDate": "Sun, 01 Nov 2026 07:00:00 +0100",
-      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/11/Echo_der_Zeit_radio_AUDI20261101_NR_0032_e388538a564b4a2db5f79d4482cc69d8.mp3?d=ap&amp;assetId=3bdea0fd-6c40-3359-a502-89ccabb9ac33",
-      "clean": null,
-      "feedDurationSeconds": 1784,
-      "adRanges": [],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Ölförderung am Maracaibo-See"
-        },
-        {
-          "start": 268.897812,
-          "title": "US-Investitionen in Ölindustrie"
-        },
-        {
-          "start": 760.978062,
-          "title": "Marode Stromversorgung"
-        },
-        {
-          "start": 880.1,
-          "title": "Folgen des Erdbebens"
-        },
-        {
-          "start": 1184.831375,
-          "title": "Rückkehr von Maria Corina Machado"
-        },
-        {
-          "start": 1344.417917,
-          "title": "Chavismus-Hochburg 23. Januar"
-        },
-        {
-          "start": 1640.062521,
-          "title": "Ungeduld und politische Zukunft"
-        }
-      ],
-      "durationSeconds": 1784,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-11-01T17:04:47.061Z"
-    },
-    "2afa35d7-d86e-35be-8647-74db7363ae1a": {
-      "podcastId": "echo-der-zeit",
-      "podcast": "Echo der Zeit",
-      "title": "Streit um das Verfassungsgericht in Polen spitzt sich zu",
-      "pubDate": "Sat, 31 Oct 2026 18:00:00 +0100",
-      "audioUrl": "https://download-media.srf.ch/world/audio/Echo_der_Zeit_radio/2026/10/Echo_der_Zeit_radio_AUDI20261031_RS_0043_8440895f9abd464989c108065e1f2cc5.mp3?d=ap&amp;assetId=2afa35d7-d86e-35be-8647-74db7363ae1a",
-      "clean": null,
-      "feedDurationSeconds": 1622,
-      "adRanges": [],
-      "chapters": [
-        {
-          "start": 0,
-          "title": "Themenübersicht"
-        },
-        {
-          "start": 110.2,
-          "title": "Machtkampf in Polen"
-        },
-        {
-          "start": 321,
-          "title": "Nachrichtenübersicht"
-        },
-        {
-          "start": 532.5717080000001,
-          "title": "UN-Artenschutzkonferenz"
-        },
-        {
-          "start": 803.778437,
-          "title": "Zukunft der EZB"
-        },
-        {
-          "start": 1165.4,
-          "title": "G20-Außenministertreffen"
-        },
-        {
-          "start": 1332.377812,
-          "title": "Westsahara-Konflikt"
-        }
-      ],
-      "durationSeconds": 1622,
-      "model": "openai/whisper-large-v3",
-      "detectedAt": "2026-10-31T21:30:44.110Z"
     }
   }
 }
