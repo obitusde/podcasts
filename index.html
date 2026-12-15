@@ -1289,14 +1289,14 @@ function fragenWennOffen(grund) {
   if (analyseDialogOffen) return;
   // Während eine Analyse läuft, keine neue Frage und kein zweiter Lauf.
   const offen = analyseJob ? [] : offeneAnalysen();
-  // Die Sammlung zählt mit: Neue Beiträge, die die KI noch nicht auf
-  // dasselbe Thema geprüft hat, kosten einen Aufruf - also auch nur nach Ja.
-  const mitSammlung = sammlungBrauchtKi();
-  if (offen.length === 0 && !mitSammlung) return;
+  // Die Themen-Prüfung der Sammlung (ein günstiger KI-Aufruf) läuft immer,
+  // ohne Frage; nur die Transkription der Podcasts braucht ein Ja.
+  if (sammlungBrauchtKi()) sortiereSammlungMitKi();
+  const mitSammlung = false;
+  if (offen.length === 0) return;
   // Heute schon mit Ja beantwortet: nicht noch einmal fragen, einfach loslegen.
   if (analyseErlaubt()) {
-    if (offen.length > 0) starteAnalyse(offen);
-    if (mitSammlung) sortiereSammlungMitKi();
+    starteAnalyse(offen);
     return;
   }
   if (analyseJob) return;
@@ -1348,7 +1348,6 @@ function zeigeAnalyseFrage(offen, mitSammlung) {
     schliessen();
     erlaubeAnalyseHeute();   // gilt für heute und alle Podcasts, auch später erscheinende
     if (offen.length > 0) starteAnalyse(offen);
-    if (mitSammlung) sortiereSammlungMitKi();
   };
   document.getElementById('analyse-nein').onclick = () => {
     schliessen();
@@ -2494,9 +2493,9 @@ if (nextEpisodeBtn) nextEpisodeBtn.addEventListener('click', () => goToEpisode(-
    Beiträge kommen nicht hinein (v3.0).
 
    Dasselbe Thema: Kostenlos greift immer die vorsichtige Titel-Regel
-   (titelAehnlich). Nach "Ja" prüft zusätzlich die KI im Apps Script
-   die ganze Tagesliste (sortiereSammlungMitKi) - ohne Ja nie, denn das
-   kostet einen Modellaufruf.
+   (titelAehnlich). Zusätzlich prüft die KI im Apps Script die ganze
+   Tagesliste (sortiereSammlungMitKi): ein günstiger Aufruf pro neuem
+   Schwung, ohne Ja-Frage (höchstens 30 Aufrufe am Tag, Cache).
 
    Warum die Liste hier entsteht und nicht im Lauf auf GitHub:
    DLF Audiobeiträge hat keinen gewöhnlichen Feed, sondern wird
@@ -2770,8 +2769,8 @@ function zeigeSammlung() {
   // Was schon vor v3.0 in der heutigen Liste stand und zu lang ist, fliegt raus.
   sammlungEntferne((it) => dauerSekunden(it.duration) > SAMMLUNG_MAX_SEKUNDEN);
   const daten = ladeSammlung();
-  // Nach "Ja" (gilt den ganzen Tag): neue Beiträge von der KI prüfen lassen.
-  if (analyseErlaubt() && sammlungBrauchtKi()) sortiereSammlungMitKi();
+  // Neue Beiträge von der KI auf dasselbe Thema prüfen lassen (ohne Ja-Frage).
+  if (sammlungBrauchtKi()) sortiereSammlungMitKi();
 
   if (!sammlungCard) {
     sammlungCard = createCard({ id: 'sammlung', name: SAMMLUNG_NAME });
@@ -2868,8 +2867,7 @@ function sammlungBrauchtKi() {
 
 /**
  * KI-Prüfung der Tagesliste auf dasselbe Thema - kostet einen Modellaufruf
- * und läuft deshalb NUR nach "Ja" (fragenWennOffen, Ja-Knopf, zeigeSammlung
- * mit analyseErlaubt). Geschickt wird die ganze Liste, damit auch ein neuer
+ * und läuft ohne Ja-Frage (fragenWennOffen, zeigeSammlung). Geschickt wird die ganze Liste, damit auch ein neuer
  * Beitrag gegen schon vorhandene verglichen wird. Pro Gruppe bleibt: der
  * laufende, sonst ein gehörter, sonst ein schon früher geprüfter, sonst der
  * kürzere, sonst der frühere. Gehörte Beiträge werden nie entfernt.
@@ -2955,8 +2953,8 @@ async function sortiereSammlungMitKi() {
 /**
  * Setzt die Sammlung zurück und holt alles neu: Liste, Gedächtnis (was schon
  * gesehen war), gehört/übersprungen und Positionen. Für den Fall, dass die
- * Liste leer oder falsch ist (langer Tipp auf die Karte). Kostet nichts: die
- * KI läuft danach nur, wenn schon ein "Ja" gilt.
+ * Liste leer oder falsch ist (langer Tipp auf die Karte). Die
+ * KI-Prüfung läuft danach von selbst wieder.
  */
 function sammlungNeuAufbauen() {
   try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}

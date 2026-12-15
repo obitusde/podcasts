@@ -386,13 +386,13 @@ Podcasts, die in der Tabelle in der Spalte *Sammlung* auf ja stehen, aber
 Beitrag drin). Die Beiträge laufen nacheinander, mit zwei Sekunden Pause
 dazwischen.
 
-- **Dasselbe Thema per KI, nur nach Ja** (seit v3.0): Hat man heute in der
-  App "Ja" getippt (die Frage nennt dann auch *Sammlung*), schickt die App
+- **Dasselbe Thema per KI, ohne Frage** (seit v3.0, ohne Ja seit 15.12.):
+  Sobald die Sammlung neue Beiträge hat, schickt die App
   die Titel der Tagesliste an das Apps Script (POST, `mode: sammlungki`), die
   KI meldet Gruppen zum selben Thema. Pro Gruppe bleibt der laufende, sonst
   ein gehörter, sonst ein schon geprüfter, sonst der kürzere Beitrag; Gehörtes
   wird nie entfernt. Geprüft wird nur, was neu ist; dieselbe Liste kommt aus
-  dem Cache. Ohne Ja: kein Aufruf, nur die kostenlose Titel-Regel unten.
+  dem Cache. Ein Aufruf pro neuem Schwung kostet Centbruchteile; die Titel-Regel unten greift zusätzlich.
   Schutz der öffentlichen Web-App: höchstens 30 KI-Aufrufe pro Tag.
 
 - **Eine Liste je Tag.** Um 7:00 und um 15:00 wird sie *ergänzt*: Was
@@ -408,7 +408,7 @@ dazwischen.
 - **Langer Tipp auf die Karte** (etwa 0,8 Sekunden) setzt die Sammlung zurück
   und holt alles neu, für den Fall, dass sie leer oder falsch ist. Kostet
   nichts. Ein kurzer Tipp spielt wie bisher.
-- **KI-Schutz:** Die KI-Aussortierung nach dem Ja ignoriert Gruppen mit mehr
+- **KI-Schutz:** Die KI-Aussortierung ignoriert Gruppen mit mehr
   als 3 Beiträgen, und entfernt sie mehr als ein Drittel der Liste, gilt ihre
   Antwort nicht.
 - **Reihenfolge:** älteste zuerst, wie der Tag verlaufen ist. Neues hängt
@@ -420,7 +420,7 @@ dazwischen.
   auch nicht am nächsten Tag, wenn es noch im Feed hängt. Das Gedächtnis
   dafür reicht zwei Wochen zurück. (Bis v3.0 hat das Apps Script bei DLF
   Audiobeiträge zweimal täglich per KI sortiert - auch an Tagen ohne
-  Zuhören. Das ist weg; die KI läuft nur noch nach Ja, siehe oben.)
+  Zuhören. Das ist weg; die KI prüft nur die Sammlung, einmal pro neuem Schwung, siehe oben.)
 - **Dasselbe Thema nur einmal.** Beim Aufnehmen werden Beiträge mit
   ähnlichem Titel aussortiert, auch zwischen den Quellen (dieselbe Meldung
   bei Tagesschau und DLF, der wiederholte Börsenbericht): Gemeinsam sind
