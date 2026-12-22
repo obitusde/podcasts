@@ -7,7 +7,7 @@ on:
     inputs:
       phase:
         type: choice
-        options: [transkript, schneiden]
+        options: [transkript, schneiden, erkennen, auto]
         default: transkript
       titel:
         description: 'Teil des Folgentitels'
@@ -27,11 +27,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - name: ffmpeg bereitstellen
-        if: ${{ inputs.phase == 'schneiden' }}
         run: |
           mkdir -p "$HOME/ffmpeg-bin"
           curl -fsSL --retry 3 -o /tmp/ffmpeg.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz
@@ -41,8 +40,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Whisper installieren
-        if: ${{ inputs.phase == 'transkript' }}
+        if: ${{ inputs.phase == 'transkript' || inputs.phase == 'auto' }}
         run: pip install --quiet --only-binary=av faster-whisper 'av>=14,<17'
+      - name: Freies Sprachmodell bereitstellen
+        if: ${{ inputs.phase == 'erkennen' || inputs.phase == 'auto' }}
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; (ollama serve >/tmp/ollama.log 2>&1 &); sleep 5; done
+          ollama pull qwen2.5:7b
       - name: Ausführen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

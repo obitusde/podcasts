@@ -5,6 +5,10 @@ PHASE=transkript  Folge zweimal laden, MP3-Rahmen vergleichen (was abweicht,
                   Runner transkribieren, alles als Release-Anhang ablegen.
 PHASE=schneiden   Die abgelegte Originaldatei an den angegebenen Stellen
                   ("von-bis,von-bis" in Sekunden) ohne Neukodierung schneiden.
+PHASE=erkennen    Werbung im abgelegten Transkript selbst finden (freies
+                  Sprachmodell auf dem Runner, keine bezahlte Schnittstelle).
+PHASE=auto        Alles ohne Zutun: laden, transkribieren, erkennen,
+                  schneiden. Dateien heissen auto-*.
 """
 import difflib, hashlib, json, os, re, subprocess, time, urllib.request
 import xml.etree.ElementTree as ET
@@ -94,7 +98,7 @@ def vergleichen(a, b):
     return zeilen
 
 
-def transkript():
+def transkript(vor=''):
     feed, titel = os.environ['FEED'], os.environ['TITEL']
     with urllib.request.urlopen(urllib.request.Request(feed, headers={'User-Agent': 'Mozilla/5.0'}), timeout=120) as r:
         items = ET.fromstring(r.read()).findall('.//item')
@@ -105,25 +109,25 @@ def transkript():
     print('Folge:', treffer[0].findtext('title'))
 
     t0 = time.time()
-    laden(url, 'original.mp3', 'AppleCoreMedia/1.0 (iPhone)')
+    laden(url, vor + 'original.mp3', 'AppleCoreMedia/1.0 (iPhone)')
     stoppuhr('laden', t0)
     t0 = time.time()
-    laden(url, 'zweitkopie.mp3', 'Mozilla/5.0 (Linux; Android 14) Podcast')
-    bericht = vergleichen('original.mp3', 'zweitkopie.mp3')
+    laden(url, vor + 'zweitkopie.mp3', 'Mozilla/5.0 (Linux; Android 14) Podcast')
+    bericht = vergleichen(vor + 'original.mp3', vor + 'zweitkopie.mp3')
     print('\n'.join(bericht))
-    open('vergleich.txt', 'w').write('\n'.join(bericht) + '\n')
+    open(vor + 'vergleich.txt', 'w').write('\n'.join(bericht) + '\n')
     stoppuhr('vergleich', t0)
-    ablegen('original.mp3', 'vergleich.txt')
+    ablegen(vor + 'original.mp3', vor + 'vergleich.txt')
 
     from faster_whisper import WhisperModel
     t0 = time.time()
     modell = WhisperModel('large-v3-turbo', device='cpu', compute_type='int8', cpu_threads=os.cpu_count())
     stoppuhr('modell', t0)
     t0 = time.time()
-    segmente, info = modell.transcribe('original.mp3', language='de', vad_filter=True,
+    segmente, info = modell.transcribe(vor + 'original.mp3', language='de', vad_filter=True,
                                        word_timestamps=True, beam_size=1)
     naechste = 600
-    with open('transkript.txt', 'w') as f:
+    with open(vor + 'transkript.txt', 'w') as f:
         for s in segmente:
             f.write(f'{s.start:.2f}\t{s.end:.2f}\t{s.text.strip()}\n')
             if s.end >= naechste:
@@ -132,16 +136,13 @@ def transkript():
     stoppuhr('transkription', t0)
     zeiten['audio_sekunden'] = round(info.duration)
     zeiten['gesamt'] = round(time.time() - start)
-    json.dump(zeiten, open('zeiten.json', 'w'))
-    ablegen('transkript.txt', 'zeiten.json')
+    json.dump(zeiten, open(vor + 'zeiten.json', 'w'))
+    ablegen(vor + 'transkript.txt', vor + 'zeiten.json')
 
 
-def schneiden():
-    gh('release', 'download', TAG, '-p', 'original.mp3', '--clobber')
-    t0 = time.time()
-    weg = sorted(tuple(map(float, x.split('-'))) for x in os.environ['BEREICHE'].split(','))
+def schneide_datei(quelle, ziel, weg):
     behalten, pos = [], 0.0
-    for von, bis in weg:
+    for von, bis in sorted(weg):
         if von > pos:
             behalten.append((pos, von))
         pos = max(pos, bis)
@@ -149,13 +150,134 @@ def schneiden():
     with open('liste.txt', 'w') as liste:
         for n, (von, bis) in enumerate(behalten):
             ende = [] if bis is None else ['-to', str(bis)]
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(von), *ende, '-i', 'original.mp3',
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(von), *ende, '-i', quelle,
                             '-map', '0:a', '-c', 'copy', f'teil{n}.mp3'], check=True)
             liste.write(f"file 'teil{n}.mp3'\n")
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'liste.txt',
-                    '-c', 'copy', 'geschnitten.mp3'], check=True)
+                    '-c', 'copy', ziel], check=True)
+
+
+def schneiden():
+    gh('release', 'download', TAG, '-p', 'original.mp3', '--clobber')
+    t0 = time.time()
+    weg = [tuple(map(float, x.split('-'))) for x in os.environ['BEREICHE'].split(',')]
+    schneide_datei('original.mp3', 'geschnitten.mp3', weg)
     stoppuhr('schneiden', t0)
     ablegen('geschnitten.mp3')
 
 
-transkript() if os.environ['PHASE'] == 'transkript' else schneiden()
+# --- Werbung selbst finden ------------------------------------------------
+MODELL = 'qwen2.5:7b'
+AUFGABE = """Du bekommst nummerierte Zeilen aus dem Transkript eines deutschen
+Unterhaltungspodcasts mit zwei Moderatoren. Zwischendrin kann ein eingespielter
+bezahlter Werbespot stehen: Eine Firma preist ihr eigenes Produkt oder Angebot
+an und fordert zum Kaufen, Buchen oder Ansehen auf.
+KEINE Werbung sind: Gespräche, Witze und Geschichten der Moderatoren, auch wenn
+dabei Firmen, Filme, Produkte oder das Wort Werbung vorkommen; Hinweise auf die
+eigene Show oder eigene Spendenaktion.
+Antworte nur mit JSON: {"werbung": [[erste_zeile, letzte_zeile], ...]}
+Wenn kein Werbespot dabei ist: {"werbung": []}
+
+Zeilen:
+"""
+
+
+def zeilen_lesen(pfad):
+    zeilen = []
+    for l in open(pfad, encoding='utf-8'):
+        s, e, t = l.rstrip('\n').split('\t', 2)
+        s, e = float(s), float(e)
+        if zeilen and e - zeilen[-1][0] <= 9 and s - zeilen[-1][1] < 1.5:
+            zeilen[-1][1] = e
+            zeilen[-1][2] += ' ' + t
+        else:
+            zeilen.append([s, e, t])
+    return zeilen
+
+
+def frage_modell(text):
+    body = json.dumps({'model': MODELL, 'prompt': AUFGABE + text, 'stream': False, 'format': 'json',
+                       'options': {'temperature': 0, 'num_ctx': 4096, 'num_predict': 200}}).encode()
+    req = urllib.request.Request('http://127.0.0.1:11434/api/generate', data=body,
+                                 headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=1800) as r:
+        return json.loads(r.read())['response']
+
+
+def pausen(pfad):
+    aus = subprocess.run(['ffmpeg', '-hide_banner', '-i', pfad, '-map', '0:a', '-af',
+                          'silencedetect=n=-45dB:d=0.5', '-f', 'null', '-'],
+                         capture_output=True, text=True).stderr
+    anfang = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', aus)]
+    ende = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', aus)]
+    return list(zip(anfang, ende))
+
+
+def einrasten(t, liste):
+    """Auf die längste Pause in 6 s Umkreis, sonst unverändert."""
+    nah = [(a, b) for a, b in liste if a - 6 <= t <= b + 6]
+    if not nah:
+        return t
+    a, b = max(nah, key=lambda p: p[1] - p[0])
+    return round((a + b) / 2, 2)
+
+
+def erkennen(vor=''):
+    t0 = time.time()
+    zeilen = zeilen_lesen(vor + 'transkript.txt')
+    treffer = set()
+    for von in range(0, len(zeilen), 30):
+        teil = zeilen[von:von + 40]
+        antwort = frage_modell('\n'.join(f'{von + i}: {z[2]}' for i, z in enumerate(teil)))
+        try:
+            for a, b in json.loads(antwort).get('werbung', []):
+                a, b = max(int(a), von), min(int(b), von + len(teil) - 1)
+                treffer.update(range(a, b + 1))
+                if a <= b:
+                    print(f'  Treffer {mmss(zeilen[a][0])}-{mmss(zeilen[b][1])}', flush=True)
+        except (ValueError, TypeError, AttributeError):
+            print('  unbrauchbare Antwort:', antwort[:100])
+        print(f'  Fenster bis {mmss(teil[-1][1])} nach {round(time.time() - t0)} s', flush=True)
+    bloecke = []
+    for i in sorted(treffer):
+        if bloecke and zeilen[i][0] - zeilen[bloecke[-1][1]][1] < 20:
+            bloecke[-1][1] = i
+        else:
+            bloecke.append([i, i])
+    still = pausen(vor + 'original.mp3')
+    weg, bericht = [], ['Automatisch erkannte Werbung (Zeiten in der Originaldatei):']
+    for a, b in bloecke:
+        if not 15 <= zeilen[b][1] - zeilen[a][0] <= 300:
+            bericht.append(f'verworfen (Länge): {mmss(zeilen[a][0])}-{mmss(zeilen[b][1])}')
+            continue
+        von, bis = einrasten(zeilen[a][0], still), einrasten(zeilen[b][1], still)
+        weg.append((von, bis))
+        bericht.append(f'{mmss(von)} bis {mmss(bis)} ({von}-{bis} s)')
+        bericht.append(f'   beginnt: {zeilen[a][2][:120]}')
+        bericht.append(f'   endet:   {zeilen[b][2][-120:]}')
+    print('\n'.join(bericht))
+    open(vor + 'werbung.txt', 'w', encoding='utf-8').write('\n'.join(bericht) + '\n')
+    ablegen(vor + 'werbung.txt')
+    stoppuhr('erkennen', t0)
+    return weg
+
+
+def auto():
+    transkript('auto-')
+    weg = erkennen('auto-')
+    t0 = time.time()
+    if weg:
+        schneide_datei('auto-original.mp3', 'auto-geschnitten.mp3', weg)
+        ablegen('auto-geschnitten.mp3')
+    stoppuhr('schneiden', t0)
+    zeiten['gesamt'] = round(time.time() - start)
+    json.dump(zeiten, open('auto-zeiten.json', 'w'))
+    ablegen('auto-zeiten.json')
+
+
+def nur_erkennen():
+    gh('release', 'download', TAG, '-p', 'original.mp3', '-p', 'transkript.txt', '--clobber')
+    erkennen()
+
+
+{'transkript': transkript, 'schneiden': schneiden, 'erkennen': nur_erkennen, 'auto': auto}[os.environ['PHASE']]()
