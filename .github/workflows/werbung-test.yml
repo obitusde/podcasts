@@ -42,7 +42,7 @@ jobs:
           python-version: '3.12'
       - name: Whisper installieren
         if: ${{ inputs.phase == 'transkript' }}
-        run: pip install --quiet faster-whisper 'av<15'
+        run: pip install --quiet --only-binary=av faster-whisper 'av>=14,<17'
       - name: Ausführen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
