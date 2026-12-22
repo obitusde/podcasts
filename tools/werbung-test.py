@@ -167,94 +167,67 @@ def schneiden():
 
 
 # --- Werbung selbst finden ------------------------------------------------
+# Eingespielte Spots stehen zwischen zwei deutlichen Pausen (rund 2 s), die es
+# im geschnittenen Gespräch sonst praktisch nicht gibt. Jeden so gefundenen
+# Abschnitt prüft zusätzlich ein freies Sprachmodell auf dem Runner.
+# Bisher nur an einer Folge erprobt.
 MODELL = 'qwen2.5:7b'
-AUFGABE = """Du bekommst nummerierte Zeilen aus dem Transkript eines deutschen
-Unterhaltungspodcasts mit zwei Moderatoren. Zwischendrin kann ein eingespielter
-bezahlter Werbespot stehen: Eine Firma preist ihr eigenes Produkt oder Angebot
-an und fordert zum Kaufen, Buchen oder Ansehen auf.
-KEINE Werbung sind: Gespräche, Witze und Geschichten der Moderatoren, auch wenn
-dabei Firmen, Filme, Produkte oder das Wort Werbung vorkommen; Hinweise auf die
-eigene Show oder eigene Spendenaktion.
-Antworte nur mit JSON: {"werbung": [[erste_zeile, letzte_zeile], ...]}
-Wenn kein Werbespot dabei ist: {"werbung": []}
+PAUSE = 1.8                 # ab dieser Länge zählt eine Pause
+MINDESTENS, HOECHSTENS = 20, 180   # Länge eines Werbeabschnitts in Sekunden
+AUFGABE = """Hier ist ein kurzer Ausschnitt aus einem deutschen Podcast. Ist das
+ein eingespielter bezahlter Werbespot, in dem eine Firma ihr eigenes Produkt
+oder Angebot anpreist? Gespräche, Witze und Geschichten der Moderatoren sind
+keine Werbung, auch wenn Firmen oder Produkte vorkommen.
+Antworte nur mit JSON: {"werbespot": true} oder {"werbespot": false}
 
-Zeilen:
+Ausschnitt:
 """
 
 
-def zeilen_lesen(pfad):
-    zeilen = []
-    for l in open(pfad, encoding='utf-8'):
-        s, e, t = l.rstrip('\n').split('\t', 2)
-        s, e = float(s), float(e)
-        if zeilen and e - zeilen[-1][0] <= 9 and s - zeilen[-1][1] < 1.5:
-            zeilen[-1][1] = e
-            zeilen[-1][2] += ' ' + t
-        else:
-            zeilen.append([s, e, t])
-    return zeilen
-
-
-def frage_modell(text):
-    body = json.dumps({'model': MODELL, 'prompt': AUFGABE + text, 'stream': False, 'format': 'json',
-                       'options': {'temperature': 0, 'num_ctx': 4096, 'num_predict': 200}}).encode()
+def ist_werbung(text):
+    body = json.dumps({'model': MODELL, 'prompt': AUFGABE + text[:6000], 'stream': False, 'format': 'json',
+                       'options': {'temperature': 0, 'num_ctx': 4096, 'num_predict': 50}}).encode()
     req = urllib.request.Request('http://127.0.0.1:11434/api/generate', data=body,
                                  headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=1800) as r:
-        return json.loads(r.read())['response']
+        antwort = json.loads(r.read())['response']
+    print('  Modell:', antwort.strip()[:100], flush=True)
+    try:
+        return json.loads(antwort).get('werbespot') is True
+    except (ValueError, AttributeError):
+        return False
 
 
-def pausen(pfad):
+def abschnitte(pfad):
+    """Stücke zwischen zwei benachbarten langen Pausen (auch Anfang/Ende)."""
     aus = subprocess.run(['ffmpeg', '-hide_banner', '-i', pfad, '-map', '0:a', '-af',
-                          'silencedetect=n=-45dB:d=0.5', '-f', 'null', '-'],
+                          f'silencedetect=n=-45dB:d={PAUSE}', '-f', 'null', '-'],
                          capture_output=True, text=True).stderr
     anfang = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', aus)]
     ende = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', aus)]
-    return list(zip(anfang, ende))
-
-
-def einrasten(t, liste):
-    """Auf die längste Pause in 6 s Umkreis, sonst unverändert."""
-    nah = [(a, b) for a, b in liste if a - 6 <= t <= b + 6]
-    if not nah:
-        return t
-    a, b = max(nah, key=lambda p: p[1] - p[0])
-    return round((a + b) / 2, 2)
+    h, m, s = re.search(r'Duration: (\d+):(\d+):([\d.]+)', aus).groups()
+    marken = [0.0] + [round((a + b) / 2, 2) for a, b in zip(anfang, ende)]
+    marken.append(int(h) * 3600 + int(m) * 60 + float(s))
+    return [(a, b) for a, b in zip(marken, marken[1:]) if MINDESTENS <= b - a <= HOECHSTENS]
 
 
 def erkennen(vor=''):
     t0 = time.time()
-    zeilen = zeilen_lesen(vor + 'transkript.txt')
-    treffer = set()
-    for von in range(0, len(zeilen), 30):
-        teil = zeilen[von:von + 40]
-        antwort = frage_modell('\n'.join(f'{von + i}: {z[2]}' for i, z in enumerate(teil)))
-        try:
-            for a, b in json.loads(antwort).get('werbung', []):
-                a, b = max(int(a), von), min(int(b), von + len(teil) - 1)
-                treffer.update(range(a, b + 1))
-                if a <= b:
-                    print(f'  Treffer {mmss(zeilen[a][0])}-{mmss(zeilen[b][1])}', flush=True)
-        except (ValueError, TypeError, AttributeError):
-            print('  unbrauchbare Antwort:', antwort[:100])
-        print(f'  Fenster bis {mmss(teil[-1][1])} nach {round(time.time() - t0)} s', flush=True)
-    bloecke = []
-    for i in sorted(treffer):
-        if bloecke and zeilen[i][0] - zeilen[bloecke[-1][1]][1] < 20:
-            bloecke[-1][1] = i
-        else:
-            bloecke.append([i, i])
-    still = pausen(vor + 'original.mp3')
+    zeilen = []
+    for l in open(vor + 'transkript.txt', encoding='utf-8'):
+        s, e, t = l.rstrip('\n').split('\t', 2)
+        zeilen.append((float(s), float(e), t))
     weg, bericht = [], ['Automatisch erkannte Werbung (Zeiten in der Originaldatei):']
-    for a, b in bloecke:
-        if not 15 <= zeilen[b][1] - zeilen[a][0] <= 300:
-            bericht.append(f'verworfen (Länge): {mmss(zeilen[a][0])}-{mmss(zeilen[b][1])}')
+    for von, bis in abschnitte(vor + 'original.mp3'):
+        text = [t for s, e, t in zeilen if von <= (s + e) / 2 <= bis]
+        print(f'Kandidat {mmss(von)}-{mmss(bis)}', flush=True)
+        if not text or not ist_werbung(' '.join(text)):
+            bericht.append(f'geprüft, keine Werbung: {mmss(von)}-{mmss(bis)}')
             continue
-        von, bis = einrasten(zeilen[a][0], still), einrasten(zeilen[b][1], still)
         weg.append((von, bis))
         bericht.append(f'{mmss(von)} bis {mmss(bis)} ({von}-{bis} s)')
-        bericht.append(f'   beginnt: {zeilen[a][2][:120]}')
-        bericht.append(f'   endet:   {zeilen[b][2][-120:]}')
+        bericht.append(f'   beginnt: {" ".join(text[:4])[:150]}')
+        bericht.append(f'   endet:   {" ".join(text[-4:])[-150:]}')
     print('\n'.join(bericht))
     open(vor + 'werbung.txt', 'w', encoding='utf-8').write('\n'.join(bericht) + '\n')
     ablegen(vor + 'werbung.txt')
