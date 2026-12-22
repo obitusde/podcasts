@@ -37,9 +37,12 @@ jobs:
           curl -fsSL --retry 3 -o /tmp/ffmpeg.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz
           tar -xJf /tmp/ffmpeg.tar.xz --strip-components=2 -C "$HOME/ffmpeg-bin" --wildcards '*/bin/ffmpeg'
           echo "$HOME/ffmpeg-bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Whisper installieren
         if: ${{ inputs.phase == 'transkript' }}
-        run: pip install --quiet faster-whisper
+        run: pip install --quiet faster-whisper 'av<15'
       - name: Ausführen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
