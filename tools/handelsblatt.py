@@ -62,6 +62,7 @@ def fertig(stand, guid):
 
 
 def ton(pfad):
+    global np    # erst hier: 'pruefen' läuft ohne numpy
     import numpy as np
     roh = subprocess.run(['ffmpeg', '-v', 'error', '-i', pfad, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
                          check=True, capture_output=True).stdout
