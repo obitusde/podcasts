@@ -5,15 +5,19 @@ Folgen (MP3, Mono, 64 kbit/s) im Speicher bei Cloudflare: die gerade gehörte
 (meldet die App ans Apps Script) und die neuesten. Originale werden nicht
 gespeichert.
 
-Eingespielte Spots stehen zwischen zwei deutlichen Pausen (rund 2 s), die es
-im geschnittenen Gespräch sonst praktisch nicht gibt. Nur diese Abschnitte
-werden auf dem Runner transkribiert und von einem freien Sprachmodell
-geprüft. Bisher nur an wenigen Folgen erprobt.
+Werbung wird auf drei Wegen gefunden:
+1. Sprache: längere englische oder französische Stellen (die Sendung ist
+   deutsch, die eingespielte Werbung für den Runner meist nicht).
+2. Vergleich: Die Folge wird mehrmals geladen. Was nicht in jedem Abruf
+   vorkommt, ist eingesetzte Werbung.
+3. Pausen: Spots zwischen zwei Pausen von rund 2 s prüft ein freies
+   Sprachmodell (fest eingebaute deutsche Werbung).
+Keiner der Wege ist lückenlos.
 
 Aufruf:  werbefrei.py pruefen   ist etwas zu tun? (schreibt ff=true/false)
          werbefrei.py           Folgen verarbeiten
 """
-import email.utils, hashlib, json, os, re, subprocess, sys, urllib.request
+import difflib, email.utils, hashlib, json, os, re, subprocess, sys, urllib.request
 import xml.etree.ElementTree as ET
 
 import r2
@@ -22,9 +26,10 @@ STAND = 'data/werbefrei.json'
 ANZAHL = 3
 SKRIPT = 'index.html'                 # dort steht die Adresse des Apps Scripts
 MODELL = 'qwen2.5:7b'
+REGEL = 2                            # höher = vorhandene Folgen neu schneiden
 PAUSE = 1.8                          # ab dieser Länge zählt eine Pause
 MINDESTENS, HOECHSTENS = 12, 240     # Länge eines Werbeabschnitts in Sekunden
-MAX_ANTEIL = 0.12                    # mehr wird nie herausgeschnitten
+MAX_ANTEIL = 0.15                    # mehr wird nie herausgeschnitten
 ITUNES = '{http://www.itunes.com/dtds/podcast-1.0.dtd}'
 AUFGABE = """Hier ist ein kurzer Ausschnitt aus einem deutschen Podcast. Ist das
 ein eingespielter bezahlter Werbespot, in dem eine Firma ihr eigenes Produkt
@@ -134,14 +139,131 @@ def dauer_und_pausen(pfad):
 whisper = None
 
 
-def abschrift(pfad, von, bis):
+AGENTEN = ('AppleCoreMedia/1.0 (iPhone)', 'Mozilla/5.0 (Linux; Android 14) Podcast', 'Python-urllib/3.12')
+WOERTER = {
+    'de': set('der die das und ich ist nicht ein eine du wir ihr mit für auf zu den dem es so aber auch noch wie was hat habe sind ja nein dann mal'.split()),
+    'en': set('the and you your with for is to of it that this on we our from now get at be are can today more all an or by'.split()),
+    'fr': set('le la les et vous votre des une est pour avec dans que qui sur plus ce nous du au chez'.split()),
+}
+
+
+def holen(url, ziel, agent):
+    req = urllib.request.Request(url, headers={'User-Agent': agent})
+    with urllib.request.urlopen(req, timeout=600) as r, open(ziel, 'wb') as f:
+        while block := r.read(1 << 20):
+            f.write(block)
+
+
+def abschrift(pfad):
+    """Ganze Folge: [(Anfang, Ende, Text)], jede Stelle in ihrer Sprache."""
     global whisper
     if whisper is None:
         from faster_whisper import WhisperModel
         whisper = WhisperModel('large-v3-turbo', device='cpu', compute_type='int8', cpu_threads=os.cpu_count())
-    ffmpeg('-ss', str(von), '-to', str(bis), '-i', pfad, '-ac', '1', '-ar', '16000', 'ausschnitt.wav')
-    teile, _ = whisper.transcribe('ausschnitt.wav', language='de', vad_filter=True, beam_size=1)
-    return ' '.join(t.text.strip() for t in teile)
+    teile, _ = whisper.transcribe(pfad, multilingual=True, vad_filter=True, beam_size=1,
+                                  word_timestamps=True, condition_on_previous_text=False)
+    zeilen = []
+    for t in teile:
+        # an Satzenden teilen, damit Sprachwechsel eine eigene Zeile bekommen
+        satz = []
+        for w in t.words or []:
+            satz.append(w)
+            if w.word.strip()[-1:] in '.?!' or w is t.words[-1]:
+                zeilen.append((satz[0].start, satz[-1].end, ''.join(x.word for x in satz).strip()))
+                satz = []
+    return zeilen
+
+
+def sprache(text):
+    """'de', 'fremd' oder None (nicht erkennbar)."""
+    woerter = re.findall(r"[a-zäöüßàâçéèêëîïôûù']+", text.lower())
+    zahl = {s: sum(w in liste for w in woerter) for s, liste in WOERTER.items()}
+    fremd = max(zahl['en'], zahl['fr'])
+    if fremd > zahl['de'] and fremd >= 1 and (fremd >= 2 or len(woerter) <= 6):
+        return 'fremd'
+    return 'de' if zahl['de'] > 0 else None
+
+
+def fremdsprachig(zeilen, dauer):
+    """Längere englische/französische Strecken: [(von, bis)]."""
+    bereiche, lauf = [], []
+
+    def ende_lauf(naechste):
+        if not lauf:
+            return
+        von, bis = zeilen[lauf[0]][0], zeilen[lauf[-1]][1]
+        sicher = sum(sprache(zeilen[i][2]) == 'fremd' for i in lauf)
+        if bis - von >= 15 and sicher >= 3:
+            vorher = zeilen[lauf[0] - 1][1] if lauf[0] else 0.0
+            nachher = zeilen[naechste][0] if naechste is not None else dauer
+            von = 0.0 if vorher == 0.0 and von < 10 else max(vorher, von - 0.5)
+            bereiche.append((von, min(nachher, bis + 0.8)))
+        lauf.clear()
+
+    for i, (_, _, text) in enumerate(zeilen):
+        art = sprache(text)
+        if art == 'fremd' or (art is None and lauf):
+            lauf.append(i)
+        else:
+            while lauf and sprache(zeilen[lauf[-1]][2]) != 'fremd':
+                lauf.pop()
+            ende_lauf(i)
+    ende_lauf(None)
+    return bereiche
+
+
+KBIT1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0]
+KBIT2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0]
+HZ = {3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000]}
+
+
+def rahmen(pfad):
+    """MP3 in Rahmen zerlegen: (Prüfsumme je Rahmen, Startzeiten)."""
+    d = open(pfad, 'rb').read()
+    i, summen, starts, t = 0, [], [], 0.0
+    while i + 4 <= len(d):
+        if d[i:i + 3] == b'ID3' and i + 10 <= len(d):
+            i += 10 + ((d[i+6] << 21) | (d[i+7] << 14) | (d[i+8] << 7) | d[i+9])
+            continue
+        b1, b2 = d[i+1], d[i+2]
+        ver, layer = (b1 >> 3) & 3, (b1 >> 1) & 3
+        br, sr, pad = b2 >> 4, (b2 >> 2) & 3, (b2 >> 1) & 1
+        if d[i] != 0xFF or (b1 & 0xE0) != 0xE0 or ver == 1 or layer != 1 or br in (0, 15) or sr == 3:
+            i += 1
+            continue
+        hz, samples = HZ[ver][sr], 1152 if ver == 3 else 576
+        laenge = samples // 8 * (KBIT1 if ver == 3 else KBIT2)[br] * 1000 // hz + pad
+        summen.append(hashlib.md5(d[i:i + laenge]).digest())
+        starts.append(t)
+        t += samples / hz
+        i += laenge
+    starts.append(t)
+    return summen, starts
+
+
+def abweichungen(a, b):
+    """Stücke ab 5 s, die in Datei a stehen, aber nicht in b."""
+    ha, sa = rahmen(a)
+    hb, _ = rahmen(b)
+    if ha == hb:
+        return []
+    return [(sa[i1], sa[i2]) for op, i1, i2, _, _ in difflib.SequenceMatcher(None, ha, hb, autojunk=False).get_opcodes()
+            if op != 'equal' and sa[i2] - sa[i1] >= 5]
+
+
+def vereinen(bereiche):
+    zusammen = []
+    for von, bis, grund in sorted(bereiche):
+        if zusammen and von - zusammen[-1][1] < 8:
+            zusammen[-1][1] = max(zusammen[-1][1], bis)
+            zusammen[-1][2].add(grund)
+        else:
+            zusammen.append([von, bis, {grund}])
+    return zusammen
+
+
+def uhr(s):
+    return f'{int(s) // 60}:{int(s) % 60:02d}'
 
 
 def ist_werbung(text):
@@ -175,40 +297,61 @@ def schneiden(quelle, ziel, weg):
 
 def verarbeiten(folge):
     name = kennung(folge['guid'])
-    original, sauber = f'{name}-original.mp3', f'{name}-ohne-werbung.mp3'
     print('Folge:', folge['title'], flush=True)
-    req = urllib.request.Request(folge['quelle'], headers={'User-Agent': 'AppleCoreMedia/1.0 (iPhone)'})
-    with urllib.request.urlopen(req, timeout=600) as r, open(original, 'wb') as f:
-        while block := r.read(1 << 20):
-            f.write(block)
+    dateien = [f'{name}-{n}.mp3' for n in range(len(AGENTEN))]
+    for datei, agent in zip(dateien, AGENTEN):
+        holen(folge['quelle'], datei, agent)
+    original = dateien[0]
 
     dauer, pausen = dauer_und_pausen(original)
+    zeilen = abschrift(original)
+    funde = [(a, b, 'Sprache') for a, b in fremdsprachig(zeilen, dauer)]
+    for andere in dateien[1:]:
+        funde += [(a, b, 'Vergleich') for a, b in abweichungen(original, andere)]
     marken = [0.0, *pausen, round(dauer, 2)]
-    weg, werbung = [], []
     for von, bis in zip(marken, marken[1:]):
         if not MINDESTENS <= bis - von <= HOECHSTENS:
             continue
-        text = abschrift(original, von, bis)
+        text = ' '.join(t for a, b, t in zeilen if von <= (a + b) / 2 <= bis)
         treffer = bool(text) and ist_werbung(text)
-        print(f'  Kandidat {von:.0f}-{bis:.0f} s: {"Werbung" if treffer else "keine Werbung"}', flush=True)
+        print(f'  Pausen-Kandidat {uhr(von)}-{uhr(bis)}: {"Werbung" if treffer else "keine Werbung"}', flush=True)
         if treffer:
-            weg.append((von, bis))
-            werbung.append({'von': von, 'bis': bis, 'anfang': text[:100]})
-    if sum(b - a for a, b in weg) > dauer * MAX_ANTEIL:
-        print('  Zu viel erkannt - zur Sicherheit wird nichts geschnitten')
-        weg, werbung = [], []
+            funde.append((von, bis, 'Pausen'))
 
-    fertig = f'{name}.mp3'
+    weg = vereinen(funde)
+    if sum(b - a for a, b, _ in weg) > dauer * MAX_ANTEIL:
+        print('::warning::Zu viel erkannt - zur Sicherheit wird nichts geschnitten')
+        weg = []
+
+    werbung, entfernt = [], 0.0
+    for von, bis, gruende in weg:
+        text = ' '.join(t for a, b, t in zeilen if von <= (a + b) / 2 <= bis)
+        werbung.append({'von': round(von, 2), 'bis': round(bis, 2), 'stelle': round(von - entfernt, 2),
+                        'gruende': sorted(gruende), 'anfang': text[:100], 'ende': text[-100:]})
+        entfernt += bis - von
+    bericht(zeilen, weg, werbung)
+
     if weg:
-        schneiden(original, 'geschnitten.mp3', weg)
+        schneiden(original, 'geschnitten.mp3', [(a, b) for a, b, _ in weg])
     quelle = 'geschnitten.mp3' if weg else original
+    fertig = f'{name}-r{REGEL}.mp3'
     ffmpeg('-i', quelle, '-map', '0:a', '-ac', '1', '-b:a', '64k', fertig)
     r2.hochladen(fertig, f'f/{fertig}')
     eintrag = {k: folge[k] for k in ('guid', 'title', 'pubDate', 'imageUrl')}
-    eintrag.update(duration=int(dauer_und_pausen(fertig)[0]), datei=f'f/{fertig}', werbung=werbung)
-    os.remove(original)
-    os.remove(fertig)
+    eintrag.update(duration=int(dauer_und_pausen(fertig)[0]), datei=f'f/{fertig}', regel=REGEL, werbung=werbung)
+    for datei in [*dateien, fertig]:
+        os.remove(datei)
     return eintrag
+
+
+def bericht(zeilen, weg, werbung):
+    """Zum Nachprüfen ins Protokoll: Schnitte und die ganze Abschrift."""
+    for w in werbung:
+        print(f"SCHNITT {uhr(w['von'])}-{uhr(w['bis'])} ({w['bis'] - w['von']:.0f} s, in der fertigen Datei bei "
+              f"{uhr(w['stelle'])}) {'+'.join(w['gruende'])} | {w['anfang'][:70]} ... {w['ende'][-70:]}")
+    for a, b, text in zeilen:
+        raus = any(v <= (a + b) / 2 <= e for v, e, _ in weg)
+        print(f"ZEILE {'WEG ' if raus else 'BLEIBT '}{uhr(a)} {text}")
 
 
 def main():
@@ -217,7 +360,7 @@ def main():
     plan = {}
     for feed, gespeichert in stand['feeds'].items():
         ziel = auswahl(neueste(feed), gespeichert, aktuell)
-        da = {e['guid']: e for e in gespeichert if e.get('datei')}
+        da = {e['guid']: e for e in gespeichert if e.get('datei') and e.get('regel') == REGEL}
         plan[feed] = (ziel, da)
 
     if sys.argv[1:] == ['pruefen']:
@@ -233,10 +376,7 @@ def main():
                 da[folge['guid']] = verarbeiten(folge)
         stand['feeds'][feed] = sorted((da[f['guid']] for f in ziel), key=lambda e: e['pubDate'], reverse=True)
         speichern(stand)
-        behalten = {e['datei'] for e in stand['feeds'][feed]}
-        for alt in da.values():
-            if alt['datei'] not in behalten:
-                r2.loeschen(alt['datei'])
+        r2.aufraeumen('f/', *(e['datei'][2:] for e in stand['feeds'][feed]))
 
 
 if __name__ == '__main__':
