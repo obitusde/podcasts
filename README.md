@@ -703,3 +703,7 @@ Dubletten, wenige Cent im Monat).
   (`CACHE_SECONDS` in `Code.gs`), neue Folgen erscheinen also mit etwas Verzögerung.
 - `minDurationSeconds` filtert rein nach Länge, nicht nach Uhrzeit – falls ein Feed
   keine sauber unterscheidbaren Längen hat, taugt der Filter nicht.
+
+## Werbefrei ohne bezahlte KI
+
+Feeds in `data/werbefrei.json` werden jeden Morgen von `tools/werbefrei.py` geprüft (GitHub-Lauf „Werbefreie Folgen“). Neue Folgen werden geschnitten; die neuesten 4 stehen in der App, mit Knopf für Original oder ohne Werbung. Gehörte Folgen verschwinden aus der Liste. Diese Feeds laufen nie durch die bezahlte Analyse.

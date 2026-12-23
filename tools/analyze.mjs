@@ -1863,7 +1863,12 @@ async function main() {
     try { stand = { feeds: {}, fehler: {}, ...JSON.parse(await readFile(STAND_DATEI, 'utf8')) }; } catch { /* neu anfangen */ }
   }
 
+  // Feeds, die kostenlos geschnitten werden (tools/werbefrei.py), nie bezahlt analysieren.
+  const frei = existsSync('data/werbefrei.json')
+    ? Object.keys(JSON.parse(await readFile('data/werbefrei.json', 'utf8')).feeds || {}) : [];
+
   for (const podcast of config.podcasts) {
+    if (frei.includes(podcast.feed)) continue;
     if (ONLY && ![podcast.id, podcast.name].some((x) => String(x || '').toLowerCase() === ONLY)) continue;
 
     // Steht in der Tabelle weder "Werbung" noch "Sprungmarken" auf ja, gibt

@@ -1,0 +1,50 @@
+# Entfernt ohne bezahlte KI die Werbung aus den Feeds in data/werbefrei.json
+# (siehe tools/werbefrei.py). Sieht jeden Morgen nach; gearbeitet wird nur,
+# wenn eine neue Folge da ist (Fest & Flauschig: einmal die Woche).
+name: Werbefreie Folgen
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: werbefrei
+  cancel-in-progress: false
+
+jobs:
+  schneiden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Neue Folge?
+        id: pruefen
+        run: python3 tools/werbefrei.py pruefen
+      - name: ffmpeg
+        if: steps.pruefen.outputs.neu == 'true'
+        run: |
+          curl -sfL https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C "$RUNNER_TEMP"
+          echo "$(echo "$RUNNER_TEMP"/ffmpeg-*/bin)" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@v5
+        if: steps.pruefen.outputs.neu == 'true'
+        with:
+          python-version: '3.12'
+      - name: Spracherkennung und freies Modell
+        if: steps.pruefen.outputs.neu == 'true'
+        run: |
+          pip install --quiet --only-binary=av faster-whisper 'av>=14,<17'
+          curl -fsSL https://ollama.com/install.sh | sh
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; (ollama serve >/tmp/ollama.log 2>&1 &); sleep 5; done
+          ollama pull qwen2.5:7b
+      - name: Folgen verarbeiten
+        if: steps.pruefen.outputs.neu == 'true'
+        run: |
+          git config user.name "podcast-werbefrei"
+          git config user.email "actions@users.noreply.github.com"
+          python3 tools/werbefrei.py

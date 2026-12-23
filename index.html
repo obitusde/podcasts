@@ -160,6 +160,23 @@
     font-size: 14px;
   }
 
+  .fassung-btn {
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    min-height: 48px;
+    border-radius: 8px;
+    border: 1px solid var(--accent-dim);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+  }
+
+  .fassung-btn:disabled {
+    border-color: var(--border);
+    color: var(--text-dim);
+  }
+
   .card.error {
     opacity: 0.5;
     cursor: default;
@@ -857,6 +874,7 @@ async function loadConfigFile() {
   if (!daten || !Array.isArray(daten.podcasts) || daten.podcasts.length === 0) return;
 
   migratePodcastIds(daten.podcasts);
+  const frei = await ladeWerbefrei();
 
   PODCASTS = daten.podcasts.map((p) => {
     const eintrag = { id: p.id, name: p.name };
@@ -867,7 +885,10 @@ async function loadConfigFile() {
     if (p.minDurationSeconds) eintrag.minDurationSeconds = p.minDurationSeconds;
     if (p.sammlung) eintrag.sammlung = true;   // liefert Beiträge für die Tagesliste
     // Nutzt die Analyse (KI): Werbung schneiden oder Sprungmarken
-    if (p.werbung || p.sprungmarken) {
+    // Kostenlos geschnittene Feeds (data/werbefrei.json) brauchen keine KI.
+    if (frei[p.feed]) {
+      eintrag.frei = true;
+    } else if (p.werbung || p.sprungmarken) {
       eintrag.analyse = true;
       eintrag.analyseFolgen = p.episodes || 1;
     }
@@ -885,6 +906,95 @@ async function loadConfigFile() {
   });
 
   console.log('Konfiguration aus der Tabelle: ' + PODCASTS.length + ' Podcasts');
+}
+
+/* ------------------------------------------------------------------
+   KOSTENLOS WERBEFREIE FOLGEN
+   tools/werbefrei.py legt zu den neuesten Folgen das Original und die
+   geschnittene Fassung ab. Welche gespielt wird, wählt der Knopf auf der
+   Kachel; gehörte Folgen verschwinden aus der Liste.
+   ------------------------------------------------------------------ */
+
+const WERBEFREI_URL = 'data/werbefrei.json';
+
+async function ladeWerbefrei() {
+  try {
+    const res = await fetch(WERBEFREI_URL + '?v=' + Math.floor(Date.now() / 60000), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return (await res.json()).feeds || {};
+  } catch (e) {
+    console.log('Liste der werbefreien Folgen nicht lesbar', e);
+    return {};
+  }
+}
+
+// Folgen eines werbefreien Podcasts: die ungehörten, neueste zuerst. Sind
+// alle gehört, bleibt die neueste stehen.
+async function werbefreieFolgen(podcast) {
+  const folgen = ((await ladeWerbefrei())[podcast.feed] || []).map((f) => ({
+    guid: f.guid, title: f.title, pubDate: f.pubDate, imageUrl: f.imageUrl,
+    duration: f.duration, audioUrl: f.original, sauberUrl: f.sauber,
+    werbung: f.werbung || [], frei: true
+  }));
+  const pState = getPodcastState(loadAllState(), podcast.name);
+  const offen = folgen.filter((f) => !pState.listened[f.guid] ||
+    (activeEpisode && activeEpisode.guid === f.guid && !activeEpisodeEnded));
+  return offen.length ? offen : folgen.slice(0, 1);
+}
+
+// Sekunde in der einen Fassung -> dieselbe Stelle in der anderen.
+function andereFassung(t, werbung, zumOriginal) {
+  let weg = 0;
+  for (const r of werbung) {
+    const laenge = r.bis - r.von;
+    if (zumOriginal) {
+      if (t >= r.von) t += laenge;
+    } else {
+      weg += Math.min(Math.max(t - r.von, 0), laenge);
+    }
+  }
+  return Math.max(0, t - weg);
+}
+
+function zeigeFassungsKnopf(card, podcastName, episode) {
+  let knopf = card.querySelector('.fassung-btn');
+  if (!knopf) {
+    knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.className = 'fassung-btn';
+    knopf.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wechsleFassung(card);
+    });
+    card.appendChild(knopf);
+  }
+  const original = !!getPodcastState(loadAllState(), podcastName).original;
+  knopf.disabled = !episode.sauberUrl;
+  knopf.textContent = !episode.sauberUrl ? 'Keine Werbung gefunden'
+    : original ? 'Original mit Werbung – tippen: ohne' : '✓ Ohne Werbung – tippen: Original';
+}
+
+function wechsleFassung(card) {
+  const podcastName = card.dataset.podcastName;
+  const laeuft = activeCard === card && activeEpisode && !activeEpisodeEnded;
+  if (laeuft) persistProgress();
+  const allState = loadAllState();
+  const pState = getPodcastState(allState, podcastName);
+  pState.original = !pState.original;
+  // Gemerkte Stellen in die neue Fassung umrechnen.
+  card.episodes.forEach((e) => {
+    if (e.sauberUrl && pState.progress[e.guid]) {
+      pState.progress[e.guid] = andereFassung(pState.progress[e.guid], e.werbung, pState.original);
+    }
+  });
+  saveAllState(allState);
+  const index = laeuft ? card.episodes.findIndex((e) => e.guid === activeEpisode.guid) : pState.currentIndex;
+  if (laeuft && index !== -1) {
+    const pausiert = audio.paused;
+    playEpisode(card, podcastName, index);
+    if (pausiert) audio.pause();
+  }
+  renderCard(card, podcastName, index === -1 ? 0 : index);
 }
 
 /**
@@ -1805,9 +1915,10 @@ function feedUrl(podcast) {
 
 async function loadPodcast(podcast, card) {
   try {
-    const url = feedUrl(podcast);
-    const res = await fetch(url);
-    const data = await res.json();
+    const freie = podcast.frei ? await werbefreieFolgen(podcast) : [];
+    let data = { episodes: freie };
+    // Ohne fertig geschnittene Folge läuft der Podcast wie jeder andere.
+    if (!freie.length) data = await (await fetch(feedUrl(podcast))).json();
 
     if (data.error || !data.episodes || data.episodes.length === 0) {
       showCardError(card, podcast, data.error || 'Kein Audio gefunden');
@@ -1831,6 +1942,11 @@ async function loadPodcast(podcast, card) {
     if (pState.lastSeenGuid !== newestGuid) {
       pState.lastSeenGuid = newestGuid;
       if (!isPlayingThisCard) pState.currentIndex = 0;
+    }
+    // Werbefrei: Gehörtes fällt heraus, deshalb die Folge an ihrer Kennung
+    // wiederfinden statt an der Position.
+    if (freie.length) {
+      pState.currentIndex = Math.max(0, data.episodes.findIndex((e) => e.guid === pState.currentGuid));
     }
     // Falls gespeicherter Index nicht mehr existiert (Feed kürzer geworden)
     if (pState.currentIndex >= data.episodes.length) {
@@ -1935,6 +2051,8 @@ function renderCard(card, podcastName, index, options) {
       (listenedS ? ' <span class="card-listened">✓ gehört</span>' : '');
     return;
   }
+
+  if (episode.frei) zeigeFassungsKnopf(card, podcastName, episode);
 
   if (options.noOlder) {
     dateEl.innerHTML = 'Keine ältere Folge geladen <span class="card-listened">✓ gehört</span>';
@@ -2073,7 +2191,12 @@ function playEpisode(card, podcastName, index) {
   // sekundengenau - sie wurden an genau dieser Datei gemessen.
   const clean = cleanVersion(episode);
   activeClean = clean;
-  audio.src = clean ? clean.url : episode.audioUrl;
+  if (episode.frei) {
+    pState.currentGuid = episode.guid;
+    saveAllState(allState);
+  }
+  audio.src = clean ? clean.url
+    : (episode.sauberUrl && !pState.original) ? episode.sauberUrl : episode.audioUrl;
   activeEpisode = { podcastName, guid: episode.guid };
   activeEpisodeEnded = false;
   activeAdRanges = clean ? [] : buildAdRanges(podcastName, episode);
