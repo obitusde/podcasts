@@ -1,5 +1,7 @@
 # Podcasts – Neueste Folgen
 
+**Wie alles zusammenhängt (Speicher, Nachtlauf, Einrichtung, Fehlersuche): [ABLAUF.md](ABLAUF.md)**
+
 Eine kleine, selbst gehostete Podcast-Startseite: zeigt pro konfiguriertem Podcast
 die neueste(n) Folge(n) als Kachel, spielt sie im Browser ab und merkt sich Fortschritt,
 gehörte Folgen und die Position beim Zurückblättern – alles im `localStorage` des Geräts.
@@ -706,9 +708,4 @@ Dubletten, wenige Cent im Monat).
 
 ## Werbefrei ohne bezahlte KI
 
-GitHub-Lauf „Werbefreie Folgen“ (früh morgens), gesteuert von `data/werbefrei.json`:
-
-- **Handelsblatt**: noch über die bezahlte Analyse auf „Ja“ (die freien Modelle waren nicht gut genug); die geschnittene Datei liegt ebenfalls bei Cloudflare. `nachts` in der Datei ist dafür vorbereitet, aber leer.
-- **Fest & Flauschig** (`feeds`): höchstens 3 Folgen – die gerade gehörte und die neuesten.
-
-Die Dateien (nur geschnitten, Mono 64 kbit/s) liegen in Cloudflare R2 (Bucket `podcasts`, Secrets `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`). Die öffentliche r2.dev-Adresse ist geheim und wird einmal in der App eingegeben.
+Handelsblatt und Fest & Flauschig werden nachts ohne Werbung bereitgestellt. Die vollständige Beschreibung steht in [ABLAUF.md](ABLAUF.md). Für diese beiden gelten die Abschnitte über die bezahlte Analyse weiter oben nicht mehr.

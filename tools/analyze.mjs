@@ -178,16 +178,12 @@ const STAND_DATEI = process.env.STAND_DATEI || '';
 const MAX_VERSUCHE = 2;
 let stand = { feeds: {}, fehler: {} };
 
-// LOKAL=1: der nächtliche Lauf ohne bezahlte Dienste. Spracherkennung und
-// Textmodell laufen auf dem Runner (tools/lokal.py), die geschnittene Datei
-// geht in den Speicher bei Cloudflare (tools/r2.py).
-const LOKAL = process.env.LOKAL === '1';
+const apiKey = process.env.OPENROUTER_API_KEY;
 // Sind die Zugangsdaten da, liegen geschnittene Dateien nur bei Cloudflare.
 const SPEICHER = !!process.env.R2_ENDPOINT;
-const apiKey = process.env.OPENROUTER_API_KEY;
 // Beim Import durch einen Test wird nichts abgerufen - dann ist der
 // Schluessel auch nicht noetig.
-if (!apiKey && !LOKAL && process.env.ANALYZE_IMPORT_ONLY !== '1') {
+if (!apiKey && process.env.ANALYZE_IMPORT_ONLY !== '1') {
   console.error('FEHLER: Das Repository-Secret OPENROUTER_API_KEY fehlt.');
   console.error('Anlegen unter: Settings -> Secrets and variables -> Actions -> New repository secret');
   process.exit(1);
@@ -251,21 +247,8 @@ async function fetchEpisodes(feedUrl) {
 
 /* ----------------------------------------------------------- Transkription */
 
-async function lokal(befehl, endung, inhalt) {
-  const pfad = join(tmpdir(), `lokal-${Date.now()}.${endung}`);
-  await writeFile(pfad, inhalt);
-  try {
-    const { stdout } = await run('python3', ['tools/lokal.py', befehl, pfad], { maxBuffer: 64 * 1024 * 1024 });
-    return stdout;
-  } finally {
-    await unlink(pfad).catch(() => {});
-  }
-}
-
 async function transcribe(audioBase64, model) {
-  const res = LOKAL
-    ? new Response(await lokal('abschrift', 'mp3', Buffer.from(audioBase64, 'base64')))
-    : await fetch(`${API}/audio/transcriptions`, {
+  const res = await fetch(`${API}/audio/transcriptions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1190,7 +1173,6 @@ async function loadModelIds() {
 
 // Transkriptionsmodell wählen: STT=<slug> erzwingt eines (für Vergleiche).
 async function pickSttModel() {
-  if (LOKAL) return STT_FALLBACK;
   if (sttModelCache) return sttModelCache;
   if (process.env.STT) {
     sttModelCache = process.env.STT;
@@ -1204,7 +1186,6 @@ async function pickSttModel() {
 }
 
 async function pickTextModel() {
-  if (LOKAL) return TEXT_MODEL_FALLBACK;
   if (textModelCache) return textModelCache;
   const ids = await loadModelIds();
   textModelCache = TEXT_MODEL_PREFERENCE.find((id) => ids.has(id)) || TEXT_MODEL_FALLBACK;
@@ -1213,7 +1194,6 @@ async function pickTextModel() {
 }
 
 async function askTextModel(prompt, model) {
-  if (LOKAL) return { ok: true, status: 200, text: await lokal('frage', 'txt', prompt) };
   const res = await fetch(`${API}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -1601,9 +1581,9 @@ async function publishAudio(filePath, name) {
   if (SPEICHER) {
     const klein = join(tmpdir(), `klein-${name}`);
     await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', filePath, '-ac', '1', '-b:a', '64k', klein]);
-    await r2('hochladen', klein, `h/${name}`);
+    await r2('hochladen', klein, `p/${name}`);
     await unlink(klein).catch(() => {});
-    return `r2:h/${name}`;
+    return `r2:p/${name}`;
   }
   const repo = process.env.GITHUB_REPOSITORY;
   if (!repo || !process.env.GH_TOKEN) {
@@ -1858,7 +1838,6 @@ async function analyzeEpisode(ep, podcast, structure, endMarker) {
         clean.chapters.forEach((c) => log(`     ${fmt(c.start)}  ${c.title}`));
       }
     } catch (err) {
-      if (LOKAL) throw err;   // beim nächsten Nachtlauf erneut versuchen
       log(`   Schneiden fehlgeschlagen: ${err.message} - es bleibt bei der Originaldatei`);
     } finally {
       await unlink(cleanPath).catch(() => {});
@@ -1899,14 +1878,14 @@ async function main() {
     try { stand = { feeds: {}, fehler: {}, ...JSON.parse(await readFile(STAND_DATEI, 'utf8')) }; } catch { /* neu anfangen */ }
   }
 
-  // Kostenlos läuft nachts, was in data/werbefrei.json steht - das wird nie
-  // bezahlt analysiert.
+  // Was in data/werbefrei.json steht, läuft nachts kostenlos (tools/werbefrei.py,
+  // tools/handelsblatt.py) und wird nie bezahlt analysiert.
   const liste = existsSync('data/werbefrei.json') ? JSON.parse(await readFile('data/werbefrei.json', 'utf8')) : {};
   const frei = Object.keys(liste.feeds || {});
   const nachts = liste.nachts || [];
 
   for (const podcast of config.podcasts) {
-    if (frei.includes(podcast.feed) || LOKAL !== nachts.includes(podcast.id)) continue;
+    if (frei.includes(podcast.feed) || nachts.includes(podcast.id)) continue;
     if (ONLY && ![podcast.id, podcast.name].some((x) => String(x || '').toLowerCase() === ONLY)) continue;
 
     // Steht in der Tabelle weder "Werbung" noch "Sprungmarken" auf ja, gibt
@@ -1933,15 +1912,14 @@ async function main() {
       neuesteMs: episodes.length && Number.isFinite(episodes[0].pubDateMs) ? episodes[0].pubDateMs : null,
     };
 
-    const maxAgeHours = LOKAL ? 96 : (podcast.maxAgeHours ?? DEFAULT_MAX_AGE_HOURS);
+    const maxAgeHours = podcast.maxAgeHours ?? DEFAULT_MAX_AGE_HOURS;
 
     const count = Number.isFinite(EPISODES_OVERRIDE) && EPISODES_OVERRIDE > 0
       ? EPISODES_OVERRIDE
       : (podcast.episodes || 1);
 
     for (const ep of episodes.slice(0, count)) {
-      const vorhanden = episodesStore[ep.guid];
-      if (vorhanden && !FORCE && !(LOKAL && !vorhanden.clean?.url?.startsWith('r2:'))) {
+      if (episodesStore[ep.guid] && !FORCE) {
         log(`   schon analysiert: ${ep.title}`);
         continue;
       }
@@ -2007,7 +1985,7 @@ async function main() {
   }
   if (SPEICHER) {
     // Im Speicher liegt je Podcast nur die neueste Folge.
-    await r2('aufraeumen', 'h/', ...behalten);
+    await r2('aufraeumen', 'p/', ...behalten);
   } else {
     await pruneAudio(behalten);
   }

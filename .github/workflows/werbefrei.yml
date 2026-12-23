@@ -1,13 +1,13 @@
-# Nachtlauf ohne bezahlte KI: Fest & Flauschig (tools/werbefrei.py) und
-# Handelsblatt (tools/analyze.mjs mit LOKAL=1). Die geschnittenen Folgen
-# liegen bei Cloudflare. Mehrere Versuche am frühen Morgen, weil die Folgen
-# spät erscheinen und GitHub Zeitpläne verzögert; ohne neue Folge ist der
-# Lauf nach Sekunden zu Ende.
+# Nachtlauf ohne bezahlte KI: Handelsblatt (tools/handelsblatt.py) und
+# Fest & Flauschig (tools/werbefrei.py). Die Dateien liegen bei Cloudflare.
+# Viele Versuche am frühen Morgen, weil GitHub Zeitpläne verzögert und die
+# Folge erst gegen 5-6 Uhr erscheint; ohne neue Folge endet der Lauf nach
+# Sekunden. Beschreibung: ABLAUF.md
 name: Werbefreie Folgen
 
 on:
   schedule:
-    - cron: '17 3,4,5,6 * * *'
+    - cron: '7,27,47 3-7 * * *'
   workflow_dispatch:
 
 permissions:
@@ -39,7 +39,7 @@ jobs:
         id: pruefen
         run: |
           python3 tools/werbefrei.py pruefen
-          node tools/nachts-pruefen.mjs
+          python3 tools/handelsblatt.py pruefen
       - name: ffmpeg
         if: steps.pruefen.outputs.ff == 'true' || steps.pruefen.outputs.hb == 'true'
         run: |
@@ -49,22 +49,25 @@ jobs:
         if: steps.pruefen.outputs.ff == 'true' || steps.pruefen.outputs.hb == 'true'
         with:
           python-version: '3.12'
-      - name: Spracherkennung und freies Modell
+      - name: Spracherkennung
         if: steps.pruefen.outputs.ff == 'true' || steps.pruefen.outputs.hb == 'true'
         run: |
-          pip install --quiet --only-binary=av faster-whisper 'av>=14,<17'
-          curl -fsSL https://ollama.com/install.sh | sh
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; (ollama serve >/tmp/ollama.log 2>&1 &); sleep 5; done
-          ollama pull qwen2.5:7b
+          pip install --quiet --only-binary=av faster-whisper 'av>=14,<17' numpy
           git config user.name "podcast-werbefrei"
           git config user.email "actions@users.noreply.github.com"
       - name: Handelsblatt
         if: steps.pruefen.outputs.hb == 'true'
-        env:
-          LOKAL: '1'
         run: |
-          node tools/analyze.mjs
+          python3 tools/handelsblatt.py
           bash tools/speichern.sh
+      - name: Freies Sprachmodell für Fest & Flauschig
+        if: ${{ !cancelled() && steps.pruefen.outputs.ff == 'true' }}
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; (ollama serve >/tmp/ollama.log 2>&1 &); sleep 5; done
+          ollama pull qwen2.5:7b
       - name: Fest & Flauschig
         if: ${{ !cancelled() && steps.pruefen.outputs.ff == 'true' }}
-        run: python3 tools/werbefrei.py
+        run: |
+          bash tools/speichern.sh
+          python3 tools/werbefrei.py
