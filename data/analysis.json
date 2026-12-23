@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T07:26:41.077Z",
+  "updatedAt": "2026-12-23T08:14:05.249976Z",
   "episodes": {
     "0ad529a7-22b2-3a7f-b7a2-8fdda99f20ea": {
       "podcastId": "echo-der-zeit",
@@ -2689,6 +2689,75 @@
       "durationSeconds": 2614,
       "model": "openai/whisper-large-v3",
       "detectedAt": "2026-11-02T20:41:51.523Z"
+    },
+    "5f16c87707b9224204e6b4e7b007c63a": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Robotik-Start-Ups müssen 2027 liefern / KI-Boom ja, aber wo bleibt der Gewinn?",
+      "pubDate": "Wed, 23 Dec 2026 05:12:11 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2668392-m-a79eaa41c9211b9aed0855b998a5ee1f.mp3?source=feed",
+      "clean": {
+        "url": "r2:h/206f18087dd6.mp3",
+        "file": "206f18087dd6.mp3",
+        "durationSeconds": 476,
+        "chapters": [
+          {
+            "start": 0,
+            "title": "Übersicht"
+          },
+          {
+            "start": 35.13,
+            "title": "Roboter"
+          },
+          {
+            "start": 156.03,
+            "title": "Künstliche Intelligenz Die rosarote Brille haben viele Anleger …"
+          },
+          {
+            "start": 249.02,
+            "title": "Krisen"
+          },
+          {
+            "start": 333.98,
+            "title": "Ukraine -Krieg"
+          },
+          {
+            "start": 386.18,
+            "title": "Zum Schluss: Weihnachtsverkehr"
+          }
+        ]
+      },
+      "feedDurationSeconds": 476,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Übersicht"
+        },
+        {
+          "start": 35.13,
+          "title": "Roboter"
+        },
+        {
+          "start": 156.03,
+          "title": "Künstliche Intelligenz Die rosarote Brille haben viele Anleger …"
+        },
+        {
+          "start": 249.02,
+          "title": "Krisen"
+        },
+        {
+          "start": 333.98,
+          "title": "Ukraine -Krieg"
+        },
+        {
+          "start": 386.18,
+          "title": "Zum Schluss: Weihnachtsverkehr"
+        }
+      ],
+      "durationSeconds": 476,
+      "model": "gong",
+      "detectedAt": "2026-12-23T08:14:05.249976Z"
     }
   }
 }
