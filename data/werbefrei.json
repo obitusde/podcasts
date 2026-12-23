@@ -26,6 +26,22 @@
             "anfang": "Tom ist krank, was? Tom hat Grippe. Egal. Woher wisst ihr das? Du kannst nicht... Das ist ja erschre"
           }
         ]
+      },
+      {
+        "guid": "74518c6a-f60e-11f1-a769-b38fc31a123b",
+        "title": "Der Kleine-Schweineaugen-Filter von Dieter Bohlen",
+        "pubDate": "2026-12-12T22:50:00",
+        "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/74518c6a-f60e-11f1-a769-b38fc31a123b/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+        "duration": 6495,
+        "original": "https://github.com/obitusde/podcasts/releases/download/werbefrei/bdfcf1fd37ed-original.mp3",
+        "sauber": "https://github.com/obitusde/podcasts/releases/download/werbefrei/bdfcf1fd37ed-ohne-werbung.mp3",
+        "werbung": [
+          {
+            "von": 1559.65,
+            "bis": 1642.59,
+            "anfang": "Wofür benutzt ihr euer Internet zu Hause am meisten? Bei uns ist es eindeutig zum scharfes Streamen."
+          }
+        ]
       }
     ]
   }
