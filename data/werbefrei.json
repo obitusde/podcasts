@@ -42,6 +42,16 @@
             "anfang": "Wofür benutzt ihr euer Internet zu Hause am meisten? Bei uns ist es eindeutig zum scharfes Streamen."
           }
         ]
+      },
+      {
+        "guid": "0877078a-f0a1-11f1-add3-af19901ae654",
+        "title": "Unter Brösel mach ich’s nicht!",
+        "pubDate": "2026-12-05T22:50:00",
+        "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/0877078a-f0a1-11f1-add3-af19901ae654/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+        "duration": 6738,
+        "original": "https://github.com/obitusde/podcasts/releases/download/werbefrei/e7bd833c2bfb-original.mp3",
+        "sauber": null,
+        "werbung": []
       }
     ]
   }
