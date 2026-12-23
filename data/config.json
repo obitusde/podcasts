@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T05:53:05.466Z",
+  "updatedAt": "2026-12-23T05:59:08.195Z",
   "podcasts": [
     {
       "id": "heutemorgen",
@@ -38,6 +38,24 @@
       "sammlung": false
     },
     {
+      "id": "dlf-nachrichten",
+      "name": "DLF Nachrichten",
+      "feed": "https://www.deutschlandfunk.de/nachrichten-108.xml",
+      "type": null,
+      "titleContains": null,
+      "titleExcludes": null,
+      "minDurationSeconds": 420,
+      "werbung": false,
+      "sprungmarken": false,
+      "startSeconds": 0,
+      "endSeconds": null,
+      "structure": null,
+      "endMarker": null,
+      "adMarker": null,
+      "episodes": 1,
+      "sammlung": false
+    },
+    {
       "id": "echo-der-zeit",
       "name": "Echo der Zeit",
       "feed": "https://www.srf.ch/feed/podcast/sd/28549e81-c453-4671-92ad-cb28796d06a8.xml",
@@ -46,7 +64,7 @@
       "titleExcludes": null,
       "minDurationSeconds": null,
       "werbung": false,
-      "sprungmarken": true,
+      "sprungmarken": false,
       "startSeconds": 0,
       "endSeconds": null,
       "structure": "Nachrichtenmagazin von rund 40 Minuten. Zuerst eine kurze Übersicht der Schlagzeilen, danach die einzelnen Beiträge nacheinander; jeder Beitrag wird von der Moderation im Studio angekündigt. Keine Werbung.",
@@ -110,18 +128,18 @@
       "sammlung": false
     },
     {
-      "id": "dlf-nachrichten",
-      "name": "DLF Nachrichten",
-      "feed": "https://www.deutschlandfunk.de/nachrichten-108.xml",
+      "id": "fest-flauschig",
+      "name": "Fest & Flauschig",
+      "feed": "https://feeds.megaphone.fm/GLT4060321204",
       "type": null,
       "titleContains": null,
       "titleExcludes": null,
-      "minDurationSeconds": 420,
-      "werbung": false,
+      "minDurationSeconds": null,
+      "werbung": true,
       "sprungmarken": false,
       "startSeconds": 0,
       "endSeconds": null,
-      "structure": null,
+      "structure": "Am Anfang und mittendrin ein Werbeblock.",
       "endMarker": null,
       "adMarker": null,
       "episodes": 1,
