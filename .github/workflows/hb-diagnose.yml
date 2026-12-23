@@ -1,0 +1,17 @@
+name: Handelsblatt-Prüfung
+on:
+  workflow_dispatch:
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          curl -sfL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C "$RUNNER_TEMP"
+          echo "$(echo "$RUNNER_TEMP"/ffmpeg-*/bin)" >> "$GITHUB_PATH"
+          pip install --quiet --only-binary=av faster-whisper 'av>=14,<17' numpy
+      - run: python3 tools/hb-diagnose.py
