@@ -182,6 +182,8 @@ let stand = { feeds: {}, fehler: {} };
 // Textmodell laufen auf dem Runner (tools/lokal.py), die geschnittene Datei
 // geht in den Speicher bei Cloudflare (tools/r2.py).
 const LOKAL = process.env.LOKAL === '1';
+// Sind die Zugangsdaten da, liegen geschnittene Dateien nur bei Cloudflare.
+const SPEICHER = !!process.env.R2_ENDPOINT;
 const apiKey = process.env.OPENROUTER_API_KEY;
 // Beim Import durch einen Test wird nichts abgerufen - dann ist der
 // Schluessel auch nicht noetig.
@@ -1596,7 +1598,7 @@ function shiftChapters(chapters, adRanges, duration) {
  * dem eigenen Rechner) passiert nichts und es bleibt bei der Originaldatei.
  */
 async function publishAudio(filePath, name) {
-  if (LOKAL) {
+  if (SPEICHER) {
     const klein = join(tmpdir(), `klein-${name}`);
     await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', filePath, '-ac', '1', '-b:a', '64k', klein]);
     await r2('hochladen', klein, `h/${name}`);
@@ -2003,12 +2005,9 @@ async function main() {
       if (kept[k].clean) kept[k] = { ...kept[k], clean: null };
     });
   }
-  if (LOKAL) {
+  if (SPEICHER) {
     // Im Speicher liegt je Podcast nur die neueste Folge.
-    for (const alt of Object.values(store.episodes || {})) {
-      const c = alt.clean;
-      if (c && String(c.url).startsWith('r2:') && !behalten.has(c.file)) await r2('loeschen', `h/${c.file}`);
-    }
+    await r2('aufraeumen', 'h/', ...behalten);
   } else {
     await pruneAudio(behalten);
   }

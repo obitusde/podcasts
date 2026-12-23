@@ -1,44 +1,6 @@
 {
   "updatedAt": "2026-12-23T07:26:41.077Z",
   "episodes": {
-    "5f16c87707b9224204e6b4e7b007c63a": {
-      "podcastId": "handelsblatt",
-      "podcast": "Handelsblatt Morning Briefing",
-      "title": "Robotik-Start-Ups müssen 2027 liefern / KI-Boom ja, aber wo bleibt der Gewinn?",
-      "pubDate": "Wed, 23 Dec 2026 05:12:11 +0000",
-      "audioUrl": "https://audio.podigee-cdn.net/2668392-m-a79eaa41c9211b9aed0855b998a5ee1f.mp3?source=feed",
-      "clean": {
-        "url": "r2:h/206f18087dd6.mp3",
-        "file": "206f18087dd6.mp3",
-        "durationSeconds": 514,
-        "chapters": [
-          {
-            "start": 6.92,
-            "title": "Zollstreit mit China"
-          }
-        ]
-      },
-      "feedDurationSeconds": 476,
-      "adRanges": [
-        [
-          0,
-          28.4
-        ],
-        [
-          35.3,
-          41.7
-        ]
-      ],
-      "chapters": [
-        {
-          "start": 41.717800000000004,
-          "title": "Zollstreit mit China"
-        }
-      ],
-      "durationSeconds": 549,
-      "model": "openai/whisper-large-v3-turbo",
-      "detectedAt": "2026-12-23T07:26:41.063Z"
-    },
     "0ad529a7-22b2-3a7f-b7a2-8fdda99f20ea": {
       "podcastId": "echo-der-zeit",
       "podcast": "Echo der Zeit",
