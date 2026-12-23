@@ -16,7 +16,7 @@ jobs:
       - name: Erkennung
         run: |
           for J in 158447980968 158447981166 158447980381; do
-            gh api repos/$GITHUB_REPOSITORY/actions/jobs/$J/logs | cut -c30- > log.txt
+            gh api repos/$GITHUB_REPOSITORY/actions/jobs/$J/logs --allow-escape-sequences | cut -c30- > log.txt
             PYTHONPATH=tools python3 -u - <<'PY'
           import re, werbefrei as w
           text = open('log.txt', encoding='utf-8').read()
