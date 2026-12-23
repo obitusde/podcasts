@@ -26,12 +26,11 @@ import r2
 STAND = 'data/werbefrei.json'
 ANZAHL = 3
 SKRIPT = 'index.html'                 # dort steht die Adresse des Apps Scripts
-REGEL = 2                            # höher = vorhandene Folgen neu schneiden
+REGEL = 3                            # höher = vorhandene Folgen neu schneiden
 MAX_ANTEIL = 0.15                    # mehr wird nie herausgeschnitten
 MAX_BLOCK = 360                      # längere Werbeblöcke vom Modell sind Unsinn
 KI = 'https://openrouter.ai/api/v1'
-KI_MODELLE = ('google/gemini-3.1-flash', 'google/gemini-3.5-flash',
-              'google/gemini-2.5-flash', 'google/gemini-3.1-flash-lite')
+KI_MODELLE = ('google/gemini-3.1-flash-lite', 'google/gemini-3.5-flash')  # erstes verfügbares
 ITUNES = '{http://www.itunes.com/dtds/podcast-1.0.dtd}'
 AUFGABE = """Du bekommst die vollständige Abschrift einer Folge eines deutschen
 Unterhaltungs-Podcasts, eine Zeile je Satz im Format Nummer|Text. Finde alle
@@ -299,7 +298,7 @@ def ki_fragen(pfad, daten=None):
 def ki_bloecke(zeilen):
     """Werbeblöcke laut Sprachmodell: [(erste Zeile, letzte Zeile, was)]."""
     da = {m['id'] for m in ki_fragen('/models')['data']}
-    modell = os.environ.get('KI_MODELL') or next((m for m in KI_MODELLE if m in da), KI_MODELLE[-1])
+    modell = next((m for m in KI_MODELLE if m in da), KI_MODELLE[0])
     text = '\n'.join(f'{i}|{t}' for i, (_, _, t) in enumerate(zeilen))
     antwort = ki_fragen('/chat/completions', {'model': modell, 'temperature': 0, 'usage': {'include': True},
                                               'messages': [{'role': 'user', 'content': AUFGABE + text}]})

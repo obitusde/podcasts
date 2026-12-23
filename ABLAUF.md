@@ -22,14 +22,19 @@ Ziel: Morgens die App öffnen, auf die Kachel tippen, die Folge läuft ohne Werb
 
 ## Fest & Flauschig (`tools/werbefrei.py`)
 
-- Spots stehen zwischen zwei Pausen von rund 2 Sekunden. Diese Abschnitte werden transkribiert, ein freies Sprachmodell entscheidet, ob es Werbung ist, dann wird geschnitten.
+Jede Folge wird dreimal geladen und vollständig abgeschrieben (auf GitHub, kostenlos, 40–70 Minuten je Folge). Werbung wird auf drei Wegen gefunden:
+
+1. **Sprache:** längere englische oder französische Stellen.
+2. **Vergleich:** Was nicht in jedem Abruf vorkommt, ist eingesetzte Werbung.
+3. **Inhalt:** Ein Sprachmodell bei OpenRouter (Gemini Flash Lite) liest die Abschrift und markiert Werbung jeder Art, auch von den Moderatoren gesprochene. Nur Text geht dorthin.
+
 - Gespeichert werden höchstens 3 Folgen: die gerade gehörte und die neuesten (`f/` im Speicher).
 - Gehörte Folgen verschwinden aus der Liste.
 - An wenigen Folgen erprobt; einzelne Spots können durchrutschen. Welche Stellen geschnitten wurden, steht in `data/werbefrei.json`.
 
 ## Zeiten
 
-Der Nachtlauf startet zwischen etwa 5 und 9 Uhr (Winterzeit) alle 20 Minuten. GitHub startet Zeitpläne oft verspätet. Fehlt die neue Folge morgens: GitHub → Actions → **Werbefreie Folgen** → **Run workflow** (dauert wenige Minuten).
+Der Nachtlauf startet zwischen etwa 5 und 9 Uhr (Winterzeit) alle 20 Minuten. GitHub startet Zeitpläne oft verspätet. Fehlt die neue Folge morgens: GitHub → Actions → **Werbefreie Folgen** → **Run workflow** (Handelsblatt wenige Minuten, Fest & Flauschig etwa 1 Stunde je Folge).
 
 ## Einmalige Einrichtung
 
@@ -42,7 +47,7 @@ Die r2.dev-Adresse ist das Geheimnis: Wer sie kennt, kann die Dateien laden. Sie
 
 ## Kosten
 
-Der Nachtlauf kostet nichts (öffentliches Repository, freie Modelle). Cloudflare R2 ist bis 10 GB kostenlos, gebraucht wird weit unter 1 GB. Die übrige Analyse mit Frage in der App (z. B. HeuteMorgen, Echo der Zeit) läuft weiter über OpenRouter.
+Bei Fest & Flauschig kostet das Lesen der Abschrift etwa 1–2 US-Cent je Folge (OpenRouter, Secret `OPENROUTER_API_KEY`); alles andere im Nachtlauf ist kostenlos. Cloudflare R2 ist bis 10 GB kostenlos, gebraucht wird weit unter 1 GB. Die übrige Analyse mit Frage in der App (z. B. HeuteMorgen, Echo der Zeit) läuft weiter über OpenRouter.
 
 ## Fehlersuche
 
