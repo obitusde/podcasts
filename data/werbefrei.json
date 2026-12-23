@@ -52,6 +52,22 @@
         "original": "https://github.com/obitusde/podcasts/releases/download/werbefrei/e7bd833c2bfb-original.mp3",
         "sauber": null,
         "werbung": []
+      },
+      {
+        "guid": "9ddba3f8-ea9d-11f1-915a-ab1fe5e2ed2d",
+        "title": "Sackratten-Shelter Salzwedel GmbH",
+        "pubDate": "2026-11-28T22:50:00",
+        "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/9ddba3f8-ea9d-11f1-915a-ab1fe5e2ed2d/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+        "duration": 6083,
+        "original": "https://github.com/obitusde/podcasts/releases/download/werbefrei/18129624d4cf-original.mp3",
+        "sauber": "https://github.com/obitusde/podcasts/releases/download/werbefrei/18129624d4cf-ohne-werbung.mp3",
+        "werbung": [
+          {
+            "von": 0.0,
+            "bis": 60.32,
+            "anfang": "Observe. The North American Dad. 50s. Great polo collection. He enters his vehicle information on Ca"
+          }
+        ]
       }
     ]
   }
