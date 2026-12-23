@@ -1,0 +1,66 @@
+# Einmaltest: Spielt ein freigegebener Drive-Link auf einer fremden Seite ab?
+name: Drive-Test
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: 'Datei-ID in Drive'
+        required: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ADRESSE: https://drive.usercontent.google.com/download?id=${{ inputs.id }}&export=download&confirm=t
+    steps:
+      - name: Kopfzeilen und Teilabruf
+        run: |
+          for r in 0-1000 100000000-100001000; do
+            echo "== Bereich $r"
+            curl -sS -L -D - -o teil.bin -r $r "$ADRESSE" | grep -iE '^(HTTP|content-|accept-ranges|cross-origin|location)' || true
+            wc -c teil.bin; head -c 40 teil.bin | od -c | head -3
+          done
+      - name: Browser
+        run: |
+          npm install --silent --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium >/dev/null
+          cat > test.js <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+            const p = await b.newPage();
+            const codes = {};
+            p.on('response', r => { if (r.url().includes('drive')) codes[r.status()] = (codes[r.status()] || 0) + 1; });
+            p.on('requestfailed', r => console.log('Abruf gescheitert:', r.failure().errorText));
+            await p.route('https://obitusde.github.io/drive-test', r => r.fulfill({ contentType: 'text/html', body: '<audio id=a preload=metadata></audio>' }));
+            await p.goto('https://obitusde.github.io/drive-test');
+            const erg = await p.evaluate(async (url) => {
+              const a = document.getElementById('a'), log = [];
+              const warte = (ev) => new Promise((ok, nein) => {
+                const t = setTimeout(() => nein(new Error('Zeit abgelaufen bei ' + ev)), 30000);
+                a.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true });
+                a.addEventListener('error', () => { clearTimeout(t); nein(new Error('Fehler ' + a.error.code + ' ' + a.error.message)); }, { once: true });
+              });
+              try {
+                let t0 = Date.now();
+                const meta = warte('loadedmetadata'); a.src = url; await meta;
+                log.push(`geladen nach ${Date.now() - t0} ms, Dauer ${Math.round(a.duration)} s`);
+                await a.play();
+                const stellen = [0.5, 0.9, 0.1];
+                for (let i = 0; i < 30; i++) stellen.push(((i * 37) % 100) / 101);
+                let n = 0; t0 = Date.now();
+                for (const s of stellen) {
+                  const ziel = s * a.duration, da = warte('seeked'); a.currentTime = ziel; await da;
+                  await new Promise(r => setTimeout(r, 700));
+                  if (a.currentTime > ziel) n++;
+                }
+                log.push(`gesprungen und weitergespielt: ${n} von ${stellen.length}, ${Math.round((Date.now() - t0) / 1000)} s`);
+              } catch (e) { log.push(e.message); }
+              return log;
+            }, process.env.ADRESSE);
+            console.log(erg.join('\n'));
+            console.log('Antworten von Drive:', JSON.stringify(codes));
+            await b.close();
+          })();
+          JS
+          node test.js
