@@ -26,7 +26,7 @@ Jede Folge wird dreimal geladen und vollständig abgeschrieben (auf GitHub, kost
 
 1. **Sprache:** längere englische oder französische Stellen.
 2. **Vergleich:** Was nicht in jedem Abruf vorkommt, ist eingesetzte Werbung.
-3. **Inhalt:** Ein Sprachmodell bei OpenRouter (Gemini Flash Lite) liest die Abschrift und markiert Werbung jeder Art, auch von den Moderatoren gesprochene. Nur Text geht dorthin.
+3. **Inhalt:** Ein Sprachmodell bei OpenRouter (Gemini Flash Lite) liest die Abschrift und markiert Werbung jeder Art, auch von den Moderatoren gesprochene. Nur Text geht dorthin. In den ersten 4 Minuten zählt dieser Weg nicht, damit Titellied und Begrüßung erhalten bleiben.
 
 - Gespeichert werden höchstens 3 Folgen: die gerade gehörte und die neuesten (`f/` im Speicher).
 - Gehörte Folgen verschwinden aus der Liste.

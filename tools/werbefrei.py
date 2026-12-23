@@ -28,6 +28,7 @@ ANZAHL = 3
 SKRIPT = 'index.html'                 # dort steht die Adresse des Apps Scripts
 REGEL = 3                            # höher = vorhandene Folgen neu schneiden
 MAX_ANTEIL = 0.15                    # mehr wird nie herausgeschnitten
+KI_AB = 240                          # davor liegt das Titellied: Modell zählt nicht
 MAX_BLOCK = 360                      # längere Werbeblöcke vom Modell sind Unsinn
 KI = 'https://openrouter.ai/api/v1'
 KI_MODELLE = ('google/gemini-3.1-flash-lite', 'google/gemini-3.5-flash')  # erstes verfügbares
@@ -316,6 +317,9 @@ def ki_werbung(zeilen, dauer):
         von = 0.0 if i == 0 else max(zeilen[i - 1][1], zeilen[i][0] - 0.5)
         bis = min(zeilen[j + 1][0] if j + 1 < len(zeilen) else dauer, zeilen[j][1] + 0.8)
         print(f'  KI: {uhr(von)}-{uhr(bis)} {was}', flush=True)
+        if von < KI_AB:
+            print('  nicht geschnitten: am Anfang entscheiden nur Sprache und Vergleich')
+            continue
         if bis - von > MAX_BLOCK:
             print('::warning::Block zu lang - wird nicht geschnitten')
             continue

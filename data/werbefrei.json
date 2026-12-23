@@ -11,7 +11,7 @@
         "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/1fb83592-fc93-11f1-88c5-079f33e5109c/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
         "duration": 9296,
         "datei": "f/ca8cc20fbe7e-r3.mp3",
-        "regel": 3,
+        "regel": 2,
         "werbung": [
           {
             "von": 0.0,
@@ -90,7 +90,7 @@
         "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/0877078a-f0a1-11f1-add3-af19901ae654/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
         "duration": 6394,
         "datei": "f/e7bd833c2bfb-r3.mp3",
-        "regel": 3,
+        "regel": 2,
         "werbung": [
           {
             "von": 0.0,
