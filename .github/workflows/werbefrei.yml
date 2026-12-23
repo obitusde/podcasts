@@ -1,4 +1,4 @@
-# Nachtlauf ohne bezahlte KI: Handelsblatt (tools/handelsblatt.py) und
+# Nachtlauf: Handelsblatt (ohne bezahlte KI) (tools/handelsblatt.py) und
 # Fest & Flauschig (tools/werbefrei.py). Die Dateien liegen bei Cloudflare.
 # Viele Versuche am frühen Morgen, weil GitHub Zeitpläne verzögert und die
 # Folge erst gegen 5-6 Uhr erscheint; ohne neue Folge endet der Lauf nach
@@ -25,6 +25,7 @@ jobs:
       R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,12 +61,6 @@ jobs:
         run: |
           python3 tools/handelsblatt.py
           bash tools/speichern.sh
-      - name: Freies Sprachmodell für Fest & Flauschig
-        if: ${{ !cancelled() && steps.pruefen.outputs.ff == 'true' }}
-        run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; (ollama serve >/tmp/ollama.log 2>&1 &); sleep 5; done
-          ollama pull qwen2.5:7b
       - name: Fest & Flauschig
         if: ${{ !cancelled() && steps.pruefen.outputs.ff == 'true' }}
         run: |

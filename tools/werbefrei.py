@@ -10,14 +10,15 @@ Werbung wird auf drei Wegen gefunden:
    deutsch, die eingespielte Werbung für den Runner meist nicht).
 2. Vergleich: Die Folge wird mehrmals geladen. Was nicht in jedem Abruf
    vorkommt, ist eingesetzte Werbung.
-3. Pausen: Spots zwischen zwei Pausen von rund 2 s prüft ein freies
-   Sprachmodell (fest eingebaute deutsche Werbung).
+3. Inhalt: Ein Sprachmodell bei OpenRouter liest die ganze Abschrift und
+   markiert Werbung jeder Art (auch von den Moderatoren gesprochene).
+   Nur Text geht dorthin; Schlüssel: OPENROUTER_API_KEY.
 Keiner der Wege ist lückenlos.
 
 Aufruf:  werbefrei.py pruefen   ist etwas zu tun? (schreibt ff=true/false)
          werbefrei.py           Folgen verarbeiten
 """
-import difflib, email.utils, hashlib, json, os, re, subprocess, sys, urllib.request
+import difflib, email.utils, hashlib, json, os, re, subprocess, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 
 import r2
@@ -25,19 +26,36 @@ import r2
 STAND = 'data/werbefrei.json'
 ANZAHL = 3
 SKRIPT = 'index.html'                 # dort steht die Adresse des Apps Scripts
-MODELL = 'qwen2.5:7b'
 REGEL = 2                            # höher = vorhandene Folgen neu schneiden
-PAUSE = 1.8                          # ab dieser Länge zählt eine Pause
-MINDESTENS, HOECHSTENS = 12, 240     # Länge eines Werbeabschnitts in Sekunden
 MAX_ANTEIL = 0.15                    # mehr wird nie herausgeschnitten
+MAX_BLOCK = 360                      # längere Werbeblöcke vom Modell sind Unsinn
+KI = 'https://openrouter.ai/api/v1'
+KI_MODELLE = ('google/gemini-3.1-flash', 'google/gemini-3.5-flash',
+              'google/gemini-2.5-flash', 'google/gemini-3.1-flash-lite')
 ITUNES = '{http://www.itunes.com/dtds/podcast-1.0.dtd}'
-AUFGABE = """Hier ist ein kurzer Ausschnitt aus einem deutschen Podcast. Ist das
-ein eingespielter bezahlter Werbespot, in dem eine Firma ihr eigenes Produkt
-oder Angebot anpreist? Gespräche, Witze und Geschichten der Moderatoren sind
-keine Werbung, auch wenn Firmen oder Produkte vorkommen.
-Antworte nur mit JSON: {"werbespot": true} oder {"werbespot": false}
+AUFGABE = """Du bekommst die vollständige Abschrift einer Folge eines deutschen
+Unterhaltungs-Podcasts, eine Zeile je Satz im Format Nummer|Text. Finde alle
+Stellen mit bezahlter Werbung, damit sie herausgeschnitten werden können.
 
-Ausschnitt:
+Werbung ist:
+- eingespielte Werbespots, in jeder Sprache
+- von den Moderatoren gesprochene oder gespielte Werbung für einen Sponsor
+  (Produkt, Tarif, Angebot, Internetadresse), auch wenn sie witzig verpackt ist
+- die Ankündigung der Werbung davor ("jetzt kommt Werbung") samt Geplänkel,
+  das nur von dieser Werbung handelt, und die Abmoderation danach
+
+Keine Werbung ist:
+- Gespräche, Witze und Geschichten, in denen Firmen oder Produkte vorkommen
+- Scherze über Werbung ohne Sponsor
+- Hinweise auf eigene Auftritte und die eigene Sendung, Spendenaufrufe
+- Titellied und Begrüßung
+
+Schau dir jeden Block vom ersten bis zum letzten Satz an, auch Kleingedrucktes
+am Ende eines Spots gehört dazu. Antworte nur mit JSON:
+{"werbung": [{"von": erste Zeilennummer, "bis": letzte Zeilennummer,
+"was": "wofür geworben wird"}]}
+
+Abschrift:
 """
 
 
@@ -128,12 +146,10 @@ def ffmpeg(*args):
                           check=True, capture_output=True, text=True).stderr
 
 
-def dauer_und_pausen(pfad):
-    aus = ffmpeg('-i', pfad, '-map', '0:a', '-af', f'silencedetect=n=-45dB:d={PAUSE}', '-f', 'null', '-')
+def laenge_von(pfad):
+    aus = ffmpeg('-i', pfad, '-map', '0:a', '-f', 'null', '-')
     h, m, s = re.search(r'Duration: (\d+):(\d+):([\d.]+)', aus).groups()
-    anfang = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', aus)]
-    ende = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', aus)]
-    return int(h) * 3600 + int(m) * 60 + float(s), [round((a + b) / 2, 2) for a, b in zip(anfang, ende)]
+    return int(h) * 3600 + int(m) * 60 + float(s)
 
 
 whisper = None
@@ -266,18 +282,47 @@ def uhr(s):
     return f'{int(s) // 60}:{int(s) % 60:02d}'
 
 
-def ist_werbung(text):
-    body = json.dumps({'model': MODELL, 'prompt': AUFGABE + text[:6000], 'stream': False, 'format': 'json',
-                       'options': {'temperature': 0, 'num_ctx': 4096, 'num_predict': 50}}).encode()
-    req = urllib.request.Request('http://127.0.0.1:11434/api/generate', data=body,
-                                 headers={'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=1800) as r:
-        antwort = json.loads(r.read())['response']
-    try:
-        return json.loads(antwort).get('werbespot') is True
-    except (ValueError, AttributeError):
-        print('  unbrauchbare Antwort:', antwort[:100])
-        return False
+def ki_fragen(pfad, daten=None):
+    kopf = {'Authorization': 'Bearer ' + os.environ['OPENROUTER_API_KEY'], 'Content-Type': 'application/json'}
+    for versuch in range(3):
+        try:
+            req = urllib.request.Request(KI + pfad, headers=kopf,
+                                         data=None if daten is None else json.dumps(daten).encode())
+            with urllib.request.urlopen(req, timeout=600) as r:
+                return json.load(r)
+        except Exception:
+            if versuch == 2:
+                raise
+            time.sleep(20)
+
+
+def ki_bloecke(zeilen):
+    """Werbeblöcke laut Sprachmodell: [(erste Zeile, letzte Zeile, was)]."""
+    da = {m['id'] for m in ki_fragen('/models')['data']}
+    modell = next((m for m in KI_MODELLE if m in da), KI_MODELLE[-1])
+    text = '\n'.join(f'{i}|{t}' for i, (_, _, t) in enumerate(zeilen))
+    antwort = ki_fragen('/chat/completions', {'model': modell, 'temperature': 0, 'usage': {'include': True},
+                                              'messages': [{'role': 'user', 'content': AUFGABE + text}]})
+    inhalt = antwort['choices'][0]['message']['content']
+    kosten = antwort.get('usage', {}).get('cost')
+    print(f'  Modell {modell}, Kosten {kosten} $', flush=True)
+    bloecke = json.loads(re.search(r'\{.*\}', inhalt, re.S).group(0))['werbung']
+    return [(int(b['von']), int(b['bis']), str(b.get('was', ''))) for b in bloecke
+            if 0 <= int(b['von']) <= int(b['bis']) < len(zeilen)]
+
+
+def ki_werbung(zeilen, dauer):
+    """Die Blöcke des Modells als Zeiten: [(von, bis, 'KI')]."""
+    funde = []
+    for i, j, was in ki_bloecke(zeilen):
+        von = 0.0 if i == 0 else max(zeilen[i - 1][1], zeilen[i][0] - 0.5)
+        bis = min(zeilen[j + 1][0] if j + 1 < len(zeilen) else dauer, zeilen[j][1] + 0.8)
+        print(f'  KI: {uhr(von)}-{uhr(bis)} {was}', flush=True)
+        if bis - von > MAX_BLOCK:
+            print('::warning::Block zu lang - wird nicht geschnitten')
+            continue
+        funde.append((von, bis, 'KI'))
+    return funde
 
 
 def schneiden(quelle, ziel, weg):
@@ -303,25 +348,26 @@ def verarbeiten(folge):
         holen(folge['quelle'], datei, agent)
     original = dateien[0]
 
-    dauer, pausen = dauer_und_pausen(original)
+    dauer = laenge_von(original)
     zeilen = abschrift(original)
     funde = [(a, b, 'Sprache') for a, b in fremdsprachig(zeilen, dauer)]
     for andere in dateien[1:]:
         funde += [(a, b, 'Vergleich') for a, b in abweichungen(original, andere)]
-    marken = [0.0, *pausen, round(dauer, 2)]
-    for von, bis in zip(marken, marken[1:]):
-        if not MINDESTENS <= bis - von <= HOECHSTENS:
-            continue
-        text = ' '.join(t for a, b, t in zeilen if von <= (a + b) / 2 <= bis)
-        treffer = bool(text) and ist_werbung(text)
-        print(f'  Pausen-Kandidat {uhr(von)}-{uhr(bis)}: {"Werbung" if treffer else "keine Werbung"}', flush=True)
-        if treffer:
-            funde.append((von, bis, 'Pausen'))
+    try:
+        ki = ki_werbung(zeilen, dauer)
+    except Exception as e:
+        print('::warning::Sprachmodell nicht erreichbar, Folge nur mit Sprache und Vergleich geschnitten:', e)
+        ki = []
 
-    weg = vereinen(funde)
+    weg = vereinen(funde + ki)
+    if sum(b - a for a, b, _ in weg) > dauer * MAX_ANTEIL:
+        print('::warning::Zu viel erkannt - Funde des Sprachmodells werden verworfen')
+        weg = vereinen(funde)
     if sum(b - a for a, b, _ in weg) > dauer * MAX_ANTEIL:
         print('::warning::Zu viel erkannt - zur Sicherheit wird nichts geschnitten')
         weg = []
+    if weg and weg[0][0] < 3:      # sonst bleibt das erste Wort eines Spots stehen
+        weg[0][0] = 0.0
 
     werbung, entfernt = [], 0.0
     for von, bis, gruende in weg:
@@ -338,7 +384,7 @@ def verarbeiten(folge):
     ffmpeg('-i', quelle, '-map', '0:a', '-ac', '1', '-b:a', '64k', fertig)
     r2.hochladen(fertig, f'f/{fertig}')
     eintrag = {k: folge[k] for k in ('guid', 'title', 'pubDate', 'imageUrl')}
-    eintrag.update(duration=int(dauer_und_pausen(fertig)[0]), datei=f'f/{fertig}', regel=REGEL, werbung=werbung)
+    eintrag.update(duration=int(laenge_von(fertig)), datei=f'f/{fertig}', regel=REGEL, werbung=werbung)
     for datei in [*dateien, fertig]:
         os.remove(datei)
     return eintrag

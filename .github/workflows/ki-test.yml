@@ -1,0 +1,37 @@
+# Vorübergehend: Werbeerkennung per Sprachmodell an fertigen Abschriften testen.
+name: KI-Test
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Erkennung
+        run: |
+          for J in 158447980968 158447981166 158447980381; do
+            gh api repos/$GITHUB_REPOSITORY/actions/jobs/$J/logs | cut -c30- > log.txt
+            PYTHONPATH=tools python3 -u - <<'PY'
+          import re, werbefrei as w
+          text = open('log.txt', encoding='utf-8').read()
+          print('=====', re.search(r'^Folge: (.*)$', text, re.M).group(1))
+          roh = [(int(m) * 60 + int(s), t, stand) for stand, m, s, t in
+                 re.findall(r'^ZEILE (WEG|BLEIBT) +(\d+):(\d\d) (.*?)\r?$', text, re.M)]
+          dauer = roh[-1][0] + 3
+          zeilen = [(a, roh[i + 1][0] if i + 1 < len(roh) else dauer, t) for i, (a, t, _) in enumerate(roh)]
+          funde = w.ki_werbung(zeilen, dauer)
+          for von, bis, _ in funde:
+              block = [(a, t, st) for a, t, st in roh if von <= a < bis]
+              print(f'BLOCK {w.uhr(von)}-{w.uhr(bis)} ({bis - von:.0f} s), davon schon bisher entfernt: {sum(st == "WEG" for _, _, st in block)}/{len(block)} Zeilen')
+              for a, t, _ in block[:6] + ([(0, '[...]', '')] if len(block) > 12 else []) + block[6:][-6:]:
+                  print('   ', w.uhr(a), t[:160])
+          verpasst = [(a, t) for a, t, st in roh if st == 'WEG' and not any(v <= a < b for v, b, _ in funde)]
+          print('Bisher entfernt, vom Modell nicht erkannt:', len(verpasst), [f'{w.uhr(a)} {t[:40]}' for a, t in verpasst[:8]])
+          PY
+          done
