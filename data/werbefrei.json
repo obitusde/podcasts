@@ -9,24 +9,18 @@
         "title": "Der „Fest & Flauschig“ Bundesweihnachtszirkus aus Bonn",
         "pubDate": "2026-12-20T16:33:00",
         "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/1fb83592-fc93-11f1-88c5-079f33e5109c/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
-        "duration": 9593,
-        "original": "https://github.com/obitusde/podcasts/releases/download/werbefrei/ca8cc20fbe7e-original.mp3",
-        "sauber": "https://github.com/obitusde/podcasts/releases/download/werbefrei/ca8cc20fbe7e-ohne-werbung.mp3",
+        "duration": 9442,
+        "datei": "f/ca8cc20fbe7e.mp3",
         "werbung": [
           {
             "von": 0.0,
-            "bis": 60.48,
+            "bis": 54.41,
             "anfang": "Observe. The North American Dad. 50s. Great polo collection. He enters his vehicle information on Ca"
           },
           {
-            "von": 4286.86,
-            "bis": 4371.67,
-            "anfang": "Smirnoff, the world's number one vodka, is teaming up with Marvel Studios' Avengers Doomsday to asse"
-          },
-          {
-            "von": 6257.38,
-            "bis": 6336.91,
-            "anfang": "Tom ist krank, was? Tom hat Grippe. Egal. Woher wisst ihr das? Du kannst nicht... Das ist ja erschre"
+            "von": 4280.94,
+            "bis": 4365.66,
+            "anfang": "Wenn die holidays start to feel a bit repetitive, reach for a Sprite Winter Spiced Cranberry. Und pu"
           }
         ]
       },
@@ -35,13 +29,12 @@
         "title": "Der Kleine-Schweineaugen-Filter von Dieter Bohlen",
         "pubDate": "2026-12-12T22:50:00",
         "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/74518c6a-f60e-11f1-a769-b38fc31a123b/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
-        "duration": 6495,
-        "original": "https://github.com/obitusde/podcasts/releases/download/werbefrei/bdfcf1fd37ed-original.mp3",
-        "sauber": "https://github.com/obitusde/podcasts/releases/download/werbefrei/bdfcf1fd37ed-ohne-werbung.mp3",
+        "duration": 6432,
+        "datei": "f/bdfcf1fd37ed.mp3",
         "werbung": [
           {
-            "von": 1559.65,
-            "bis": 1642.59,
+            "von": 1558.21,
+            "bis": 1641.15,
             "anfang": "Wofür benutzt ihr euer Internet zu Hause am meisten? Bei uns ist es eindeutig zum scharfes Streamen."
           }
         ]
@@ -51,23 +44,12 @@
         "title": "Unter Brösel mach ich’s nicht!",
         "pubDate": "2026-12-05T22:50:00",
         "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/0877078a-f0a1-11f1-add3-af19901ae654/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
-        "duration": 6738,
-        "original": "https://github.com/obitusde/podcasts/releases/download/werbefrei/e7bd833c2bfb-original.mp3",
-        "sauber": null,
-        "werbung": []
-      },
-      {
-        "guid": "9ddba3f8-ea9d-11f1-915a-ab1fe5e2ed2d",
-        "title": "Sackratten-Shelter Salzwedel GmbH",
-        "pubDate": "2026-11-28T22:50:00",
-        "imageUrl": "https://megaphone-images.spotifycdn.com/podcasts/9ddba3f8-ea9d-11f1-915a-ab1fe5e2ed2d/image/46a8d3c9b5da8314a6983c380fec5ce7.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
-        "duration": 6083,
-        "original": "https://github.com/obitusde/podcasts/releases/download/werbefrei/18129624d4cf-original.mp3",
-        "sauber": "https://github.com/obitusde/podcasts/releases/download/werbefrei/18129624d4cf-ohne-werbung.mp3",
+        "duration": 6706,
+        "datei": "f/e7bd833c2bfb.mp3",
         "werbung": [
           {
             "von": 0.0,
-            "bis": 60.32,
+            "bis": 59.31,
             "anfang": "Observe. The North American Dad. 50s. Great polo collection. He enters his vehicle information on Ca"
           }
         ]
