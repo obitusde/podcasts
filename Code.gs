@@ -97,6 +97,10 @@ function doGet(e) {
     return handleTagesschauAudio();
   }
 
+  if (params.mode === 'gehoert') {
+    return jsonResponse({ guid: PropertiesService.getScriptProperties().getProperty('gehoert') || '' });
+  }
+
   if (params.mode === 'analyse') {
     return handleAnalyseAnfrage();
   }
@@ -657,6 +661,12 @@ function doPost(e) {
     return jsonResponse({ ok: false, error: 'Körper ist kein JSON' });
   }
   if (body.mode === 'sammlungki') return handleSammlungKi(body.items);
+  // Die App meldet, welche Folge gerade gehört wird - der Nachtlauf auf
+  // GitHub behält sie dann im Speicher.
+  if (body.mode === 'gehoert') {
+    PropertiesService.getScriptProperties().setProperty('gehoert', String(body.guid || '').substring(0, 200));
+    return jsonResponse({ ok: true });
+  }
   return jsonResponse({ ok: false, error: 'unbekannter mode' });
 }
 

@@ -706,4 +706,9 @@ Dubletten, wenige Cent im Monat).
 
 ## Werbefrei ohne bezahlte KI
 
-Feeds in `data/werbefrei.json` werden jeden Morgen von `tools/werbefrei.py` geprüft (GitHub-Lauf „Werbefreie Folgen“). Neue Folgen werden geschnitten; die neuesten 4 stehen in der App, mit Knopf für Original oder ohne Werbung. Gehörte Folgen verschwinden aus der Liste. Diese Feeds laufen nie durch die bezahlte Analyse.
+GitHub-Lauf „Werbefreie Folgen“ (früh morgens), gesteuert von `data/werbefrei.json`:
+
+- **Handelsblatt** (`nachts`): Schnitt und Themen-Sprungmarken mit freien Modellen auf dem Runner; nur die neueste Folge wird gespeichert.
+- **Fest & Flauschig** (`feeds`): höchstens 3 Folgen – die gerade gehörte und die neuesten.
+
+Die Dateien (nur geschnitten, Mono 64 kbit/s) liegen in Cloudflare R2 (Bucket `podcasts`, Secrets `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`). Die öffentliche r2.dev-Adresse ist geheim und wird einmal in der App eingegeben.

@@ -160,21 +160,24 @@
     font-size: 14px;
   }
 
-  .fassung-btn {
-    font: inherit;
-    font-size: 16px;
-    font-weight: 600;
+  .speicher-btn {
+    display: block;
+    width: 100%;
+    margin: 14px 0 0;
     min-height: 48px;
+    font: inherit;
+    font-size: 15px;
     border-radius: 8px;
-    border: 1px solid var(--accent-dim);
+    border: 1px solid var(--border);
     background: transparent;
-    color: var(--accent);
+    color: var(--text-dim);
     cursor: pointer;
   }
 
-  .fassung-btn:disabled {
-    border-color: var(--border);
-    color: var(--text-dim);
+  .speicher-btn.fehlt {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 700;
   }
 
   .card.error {
@@ -692,6 +695,7 @@
 
 <main>
   <div class="grid" id="grid"></div>
+  <button id="speicher" type="button" class="speicher-btn">Speicher-Adresse</button>
 </main>
 
 <!-- Frage beim Öffnen: Sollen die Podcasts bearbeitet werden? Kostet Geld,
@@ -874,7 +878,9 @@ async function loadConfigFile() {
   if (!daten || !Array.isArray(daten.podcasts) || daten.podcasts.length === 0) return;
 
   migratePodcastIds(daten.podcasts);
-  const frei = await ladeWerbefrei();
+  const werbefrei = await ladeWerbefrei();
+  const frei = werbefrei.feeds || {};
+  const nachts = werbefrei.nachts || [];
 
   PODCASTS = daten.podcasts.map((p) => {
     const eintrag = { id: p.id, name: p.name };
@@ -885,10 +891,10 @@ async function loadConfigFile() {
     if (p.minDurationSeconds) eintrag.minDurationSeconds = p.minDurationSeconds;
     if (p.sammlung) eintrag.sammlung = true;   // liefert Beiträge für die Tagesliste
     // Nutzt die Analyse (KI): Werbung schneiden oder Sprungmarken
-    // Kostenlos geschnittene Feeds (data/werbefrei.json) brauchen keine KI.
+    // Was nachts kostenlos geschnitten wird, braucht keine Frage nach der KI.
     if (frei[p.feed]) {
       eintrag.frei = true;
-    } else if (p.werbung || p.sprungmarken) {
+    } else if (!nachts.includes(p.id) && (p.werbung || p.sprungmarken)) {
       eintrag.analyse = true;
       eintrag.analyseFolgen = p.episodes || 1;
     }
@@ -910,18 +916,42 @@ async function loadConfigFile() {
 
 /* ------------------------------------------------------------------
    KOSTENLOS WERBEFREIE FOLGEN
-   tools/werbefrei.py legt zu den neuesten Folgen das Original und die
-   geschnittene Fassung ab. Welche gespielt wird, wählt der Knopf auf der
-   Kachel; gehörte Folgen verschwinden aus der Liste.
+   Nachts schneidet GitHub die Werbung heraus und legt die Dateien bei
+   Cloudflare ab (data/werbefrei.json, data/analysis.json: "r2:..."). Die
+   Adresse des Speichers ist geheim: Sie steht nicht im Code, sondern wird
+   einmal auf dem Gerät eingegeben.
    ------------------------------------------------------------------ */
 
 const WERBEFREI_URL = 'data/werbefrei.json';
+const SPEICHER_KEY = 'speicherAdresse_v1';
+
+function speicherAdresse() {
+  try { return localStorage.getItem(SPEICHER_KEY) || ''; } catch (e) { return ''; }
+}
+
+function speicherUrl(url) {
+  if (!String(url).startsWith('r2:')) return url;
+  const basis = speicherAdresse();
+  return basis ? basis + '/' + url.slice(3) : null;
+}
+
+function frageSpeicherAdresse() {
+  const eingabe = prompt('Adresse des Speichers (https://pub-….r2.dev)', speicherAdresse());
+  if (eingabe === null) return;
+  const wert = eingabe.trim().replace(/\/+$/, '');
+  if (wert && !/^https:\/\/[^\s/]+$/.test(wert)) {
+    alert('Das ist keine Adresse der Form https://pub-….r2.dev');
+    return;
+  }
+  localStorage.setItem(SPEICHER_KEY, wert);
+  location.reload();
+}
 
 async function ladeWerbefrei() {
   try {
     const res = await fetch(WERBEFREI_URL + '?v=' + Math.floor(Date.now() / 60000), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    return (await res.json()).feeds || {};
+    return await res.json();
   } catch (e) {
     console.log('Liste der werbefreien Folgen nicht lesbar', e);
     return {};
@@ -931,70 +961,24 @@ async function ladeWerbefrei() {
 // Folgen eines werbefreien Podcasts: die ungehörten, neueste zuerst. Sind
 // alle gehört, bleibt die neueste stehen.
 async function werbefreieFolgen(podcast) {
-  const folgen = ((await ladeWerbefrei())[podcast.feed] || []).map((f) => ({
-    guid: f.guid, title: f.title, pubDate: f.pubDate, imageUrl: f.imageUrl,
-    duration: f.duration, audioUrl: f.original, sauberUrl: f.sauber,
-    werbung: f.werbung || [], frei: true
-  }));
+  if (!speicherAdresse()) return [];
+  const folgen = (((await ladeWerbefrei()).feeds || {})[podcast.feed] || [])
+    .filter((f) => f.datei)
+    .map((f) => ({
+      guid: f.guid, title: f.title, pubDate: f.pubDate, imageUrl: f.imageUrl,
+      duration: f.duration, audioUrl: speicherUrl('r2:' + f.datei), frei: true
+    }));
   const pState = getPodcastState(loadAllState(), podcast.name);
   const offen = folgen.filter((f) => !pState.listened[f.guid] ||
     (activeEpisode && activeEpisode.guid === f.guid && !activeEpisodeEnded));
   return offen.length ? offen : folgen.slice(0, 1);
 }
 
-// Sekunde in der einen Fassung -> dieselbe Stelle in der anderen.
-function andereFassung(t, werbung, zumOriginal) {
-  let weg = 0;
-  for (const r of werbung) {
-    const laenge = r.bis - r.von;
-    if (zumOriginal) {
-      if (t >= r.von) t += laenge;
-    } else {
-      weg += Math.min(Math.max(t - r.von, 0), laenge);
-    }
-  }
-  return Math.max(0, t - weg);
-}
-
-function zeigeFassungsKnopf(card, podcastName, episode) {
-  let knopf = card.querySelector('.fassung-btn');
-  if (!knopf) {
-    knopf = document.createElement('button');
-    knopf.type = 'button';
-    knopf.className = 'fassung-btn';
-    knopf.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wechsleFassung(card);
-    });
-    card.appendChild(knopf);
-  }
-  const original = !!getPodcastState(loadAllState(), podcastName).original;
-  knopf.disabled = !episode.sauberUrl;
-  knopf.textContent = !episode.sauberUrl ? 'Keine Werbung gefunden'
-    : original ? 'Original mit Werbung – tippen: ohne' : '✓ Ohne Werbung – tippen: Original';
-}
-
-function wechsleFassung(card) {
-  const podcastName = card.dataset.podcastName;
-  const laeuft = activeCard === card && activeEpisode && !activeEpisodeEnded;
-  if (laeuft) persistProgress();
-  const allState = loadAllState();
-  const pState = getPodcastState(allState, podcastName);
-  pState.original = !pState.original;
-  // Gemerkte Stellen in die neue Fassung umrechnen.
-  card.episodes.forEach((e) => {
-    if (e.sauberUrl && pState.progress[e.guid]) {
-      pState.progress[e.guid] = andereFassung(pState.progress[e.guid], e.werbung, pState.original);
-    }
-  });
-  saveAllState(allState);
-  const index = laeuft ? card.episodes.findIndex((e) => e.guid === activeEpisode.guid) : pState.currentIndex;
-  if (laeuft && index !== -1) {
-    const pausiert = audio.paused;
-    playEpisode(card, podcastName, index);
-    if (pausiert) audio.pause();
-  }
-  renderCard(card, podcastName, index === -1 ? 0 : index);
+// Dem Apps Script sagen, welche Folge gerade gehört wird: Sie bleibt im
+// Speicher, auch wenn neuere erscheinen. Leer = keine.
+function meldeGehoert(guid) {
+  fetch(PROXY_URL, { method: 'POST', body: JSON.stringify({ mode: 'gehoert', guid: guid }) })
+    .catch((e) => console.log('Gehörte Folge nicht gemeldet', e));
 }
 
 /**
@@ -1090,7 +1074,8 @@ function buildAdRanges(podcastName, episode) {
 function cleanVersion(episode) {
   const analysis = analysisFor(episode);
   if (!analysis || !analysis.clean || !analysis.clean.url) return null;
-  return analysis.clean;
+  const url = speicherUrl(analysis.clean.url);
+  return url ? Object.assign({}, analysis.clean, { url: url }) : null;
 }
 
 function cleanChapters(clean) {
@@ -2052,8 +2037,6 @@ function renderCard(card, podcastName, index, options) {
     return;
   }
 
-  if (episode.frei) zeigeFassungsKnopf(card, podcastName, episode);
-
   if (options.noOlder) {
     dateEl.innerHTML = 'Keine ältere Folge geladen <span class="card-listened">✓ gehört</span>';
   } else {
@@ -2194,9 +2177,9 @@ function playEpisode(card, podcastName, index) {
   if (episode.frei) {
     pState.currentGuid = episode.guid;
     saveAllState(allState);
+    meldeGehoert(episode.guid);
   }
-  audio.src = clean ? clean.url
-    : (episode.sauberUrl && !pState.original) ? episode.sauberUrl : episode.audioUrl;
+  audio.src = clean ? clean.url : episode.audioUrl;
   activeEpisode = { podcastName, guid: episode.guid };
   activeEpisodeEnded = false;
   activeAdRanges = clean ? [] : buildAdRanges(podcastName, episode);
@@ -3160,6 +3143,7 @@ function handleEpisodeEnd() {
   const allState = loadAllState();
   const pState = getPodcastState(allState, podcastName);
   pState.listened[activeEpisode.guid] = true;
+  if (activeCard.podcast && activeCard.podcast.frei) meldeGehoert('');
 
   // Sammlung: zwei Sekunden Luft, dann laeuft der naechste Beitrag von
   // selbst. Am Ende der Liste ist Schluss, es faengt nichts von vorn an.
@@ -3393,6 +3377,12 @@ if ('serviceWorker' in navigator) {
 
 /* Init */
 async function init() {
+  const speicherKnopf = document.getElementById('speicher');
+  if (!speicherAdresse()) {
+    speicherKnopf.classList.add('fehlt');
+    speicherKnopf.textContent = 'Speicher-Adresse eingeben (für werbefreie Folgen)';
+  }
+  speicherKnopf.addEventListener('click', frageSpeicherAdresse);
   migrateRenamedPodcasts();
   removeOldOrderKeys();
   renderTodayHeader();

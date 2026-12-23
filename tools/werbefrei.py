@@ -1,23 +1,26 @@
 """Werbung ohne bezahlte KI entfernen (Fest & Flauschig).
 
-Für jeden Feed in data/werbefrei.json werden die neuesten ANZAHL Folgen
-vorgehalten: Original und geschnittene Fassung als Anhang der
-Veröffentlichung "werbefrei". Ältere werden gelöscht.
+Für jeden Feed in data/werbefrei.json liegen höchstens ANZAHL geschnittene
+Folgen (MP3, Mono, 64 kbit/s) im Speicher bei Cloudflare: die gerade gehörte
+(meldet die App ans Apps Script) und die neuesten. Originale werden nicht
+gespeichert.
 
 Eingespielte Spots stehen zwischen zwei deutlichen Pausen (rund 2 s), die es
 im geschnittenen Gespräch sonst praktisch nicht gibt. Nur diese Abschnitte
 werden auf dem Runner transkribiert und von einem freien Sprachmodell
-geprüft. Bisher nur an einer Folge erprobt.
+geprüft. Bisher nur an wenigen Folgen erprobt.
 
-Aufruf:  werbefrei.py pruefen   gibt es eine neue Folge? (schreibt neu=true)
-         werbefrei.py           neue Folgen verarbeiten
+Aufruf:  werbefrei.py pruefen   ist etwas zu tun? (schreibt ff=true/false)
+         werbefrei.py           Folgen verarbeiten
 """
 import email.utils, hashlib, json, os, re, subprocess, sys, urllib.request
 import xml.etree.ElementTree as ET
 
+import r2
+
 STAND = 'data/werbefrei.json'
-TAG = 'werbefrei'
-ANZAHL = 4
+ANZAHL = 3
+SKRIPT = 'index.html'                 # dort steht die Adresse des Apps Scripts
 MODELL = 'qwen2.5:7b'
 PAUSE = 1.8                          # ab dieser Länge zählt eine Pause
 MINDESTENS, HOECHSTENS = 12, 240     # Länge eines Werbeabschnitts in Sekunden
@@ -68,7 +71,7 @@ def neueste(feed):
             'imageUrl': (eigen if eigen is not None else bild).get('href') if (eigen is not None or bild is not None) else '',
             'quelle': anhang.get('url'),
         })
-        if len(folgen) == ANZAHL:
+        if len(folgen) == 20:
             break
     return folgen
 
@@ -77,13 +80,27 @@ def kennung(guid):
     return hashlib.sha1(guid.encode()).hexdigest()[:12]
 
 
-def gh(*args, pruefen=True):
-    return subprocess.run(['gh', *args, '--repo', os.environ['GITHUB_REPOSITORY']],
-                          check=pruefen, capture_output=True, text=True)
+def gehoert():
+    """Kennung der Folge, die gerade gehört wird (oder leer)."""
+    try:
+        with open(SKRIPT, encoding='utf-8') as f:
+            adresse = re.search(r'const PROXY_URL = "([^"]+)"', f.read()).group(1)
+        with urllib.request.urlopen(adresse + '?mode=gehoert', timeout=60) as r:
+            return str(json.load(r).get('guid') or '')
+    except Exception as e:
+        print('Gehörte Folge nicht abfragbar:', e)
+        return ''
 
 
-def adresse(name):
-    return f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{TAG}/{name}"
+def auswahl(folgen, gespeichert, aktuell):
+    """Die Folgen, die im Speicher liegen sollen: zwei neueste, dazu die
+    gehörte - ist keine andere in Arbeit, die nächstältere."""
+    ziel = folgen[:ANZAHL - 1]
+    in_ziel = {f['guid'] for f in ziel}
+    extra = next((f for f in [*folgen, *gespeichert] if f['guid'] == aktuell and f['guid'] not in in_ziel), None)
+    if extra is None:
+        extra = next((f for f in folgen[ANZAHL - 1:]), None)
+    return ziel + ([extra] if extra else [])
 
 
 def speichern(stand):
@@ -181,47 +198,45 @@ def verarbeiten(folge):
         print('  Zu viel erkannt - zur Sicherheit wird nichts geschnitten')
         weg, werbung = [], []
 
-    eintrag = {k: folge[k] for k in ('guid', 'title', 'pubDate', 'imageUrl')}
-    eintrag.update(duration=int(dauer), original=adresse(original), sauber=None, werbung=werbung)
-    dateien = [original]
+    fertig = f'{name}.mp3'
     if weg:
-        schneiden(original, sauber, weg)
-        eintrag['sauber'] = adresse(sauber)
-        dateien.append(sauber)
-    gh('release', 'upload', TAG, *dateien, '--clobber')
+        schneiden(original, 'geschnitten.mp3', weg)
+    quelle = 'geschnitten.mp3' if weg else original
+    ffmpeg('-i', quelle, '-map', '0:a', '-ac', '1', '-b:a', '64k', fertig)
+    r2.hochladen(fertig, f'f/{fertig}')
+    eintrag = {k: folge[k] for k in ('guid', 'title', 'pubDate', 'imageUrl')}
+    eintrag.update(duration=int(dauer_und_pausen(fertig)[0]), datei=f'f/{fertig}', werbung=werbung)
+    os.remove(original)
+    os.remove(fertig)
     return eintrag
 
 
 def main():
     stand = stand_lesen()
-    listen = {feed: neueste(feed) for feed in stand['feeds']}
-
-    def fehlt(feed):
-        da = {e['guid'] for e in stand['feeds'][feed]}
-        return [f for f in listen[feed] if f['guid'] not in da]
+    aktuell = gehoert()
+    plan = {}
+    for feed, gespeichert in stand['feeds'].items():
+        ziel = auswahl(neueste(feed), gespeichert, aktuell)
+        da = {e['guid']: e for e in gespeichert if e.get('datei')}
+        plan[feed] = (ziel, da)
 
     if sys.argv[1:] == ['pruefen']:
-        neu = any(fehlt(feed) for feed in listen)
-        print('neu=' + str(neu).lower())
+        neu = any({f['guid'] for f in ziel} != set(da) for ziel, da in plan.values())
+        print('ff=' + str(neu).lower())
         with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
-            f.write(f'neu={str(neu).lower()}\n')
+            f.write(f'ff={str(neu).lower()}\n')
         return
 
-    if gh('release', 'view', TAG, pruefen=False).returncode != 0:
-        gh('release', 'create', TAG, '--title', 'Werbefreie Folgen', '--notes',
-           'Wird automatisch gepflegt.', '--latest=false')
-    for feed, folgen in listen.items():
-        rang = [f['guid'] for f in folgen]
-        for folge in fehlt(feed):                      # neueste zuerst
-            eintrag = verarbeiten(folge)
-            alle = [e for e in stand['feeds'][feed] if e['guid'] in rang] + [eintrag]
-            alle.sort(key=lambda e: rang.index(e['guid']))
-            raus = [e for e in stand['feeds'][feed] if e['guid'] not in rang]
-            stand['feeds'][feed] = alle
-            speichern(stand)
-            for alt in raus:
-                for art in ('original', 'ohne-werbung'):
-                    gh('release', 'delete-asset', TAG, f"{kennung(alt['guid'])}-{art}.mp3", '--yes', pruefen=False)
+    for feed, (ziel, da) in plan.items():
+        for folge in ziel:
+            if folge['guid'] not in da:
+                da[folge['guid']] = verarbeiten(folge)
+        stand['feeds'][feed] = sorted((da[f['guid']] for f in ziel), key=lambda e: e['pubDate'], reverse=True)
+        speichern(stand)
+        behalten = {e['datei'] for e in stand['feeds'][feed]}
+        for alt in da.values():
+            if alt['datei'] not in behalten:
+                r2.loeschen(alt['datei'])
 
 
 if __name__ == '__main__':

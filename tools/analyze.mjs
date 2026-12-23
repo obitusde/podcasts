@@ -19,6 +19,7 @@
  * index.html liest diese Datei und überspringt damit die Werbung.
  */
 
+import { createHash } from 'node:crypto';
 import { readFile, writeFile, unlink, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
@@ -177,10 +178,14 @@ const STAND_DATEI = process.env.STAND_DATEI || '';
 const MAX_VERSUCHE = 2;
 let stand = { feeds: {}, fehler: {} };
 
+// LOKAL=1: der nächtliche Lauf ohne bezahlte Dienste. Spracherkennung und
+// Textmodell laufen auf dem Runner (tools/lokal.py), die geschnittene Datei
+// geht in den Speicher bei Cloudflare (tools/r2.py).
+const LOKAL = process.env.LOKAL === '1';
 const apiKey = process.env.OPENROUTER_API_KEY;
 // Beim Import durch einen Test wird nichts abgerufen - dann ist der
 // Schluessel auch nicht noetig.
-if (!apiKey && process.env.ANALYZE_IMPORT_ONLY !== '1') {
+if (!apiKey && !LOKAL && process.env.ANALYZE_IMPORT_ONLY !== '1') {
   console.error('FEHLER: Das Repository-Secret OPENROUTER_API_KEY fehlt.');
   console.error('Anlegen unter: Settings -> Secrets and variables -> Actions -> New repository secret');
   process.exit(1);
@@ -244,8 +249,21 @@ async function fetchEpisodes(feedUrl) {
 
 /* ----------------------------------------------------------- Transkription */
 
+async function lokal(befehl, endung, inhalt) {
+  const pfad = join(tmpdir(), `lokal-${Date.now()}.${endung}`);
+  await writeFile(pfad, inhalt);
+  try {
+    const { stdout } = await run('python3', ['tools/lokal.py', befehl, pfad], { maxBuffer: 64 * 1024 * 1024 });
+    return stdout;
+  } finally {
+    await unlink(pfad).catch(() => {});
+  }
+}
+
 async function transcribe(audioBase64, model) {
-  const res = await fetch(`${API}/audio/transcriptions`, {
+  const res = LOKAL
+    ? new Response(await lokal('abschrift', 'mp3', Buffer.from(audioBase64, 'base64')))
+    : await fetch(`${API}/audio/transcriptions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1170,6 +1188,7 @@ async function loadModelIds() {
 
 // Transkriptionsmodell wählen: STT=<slug> erzwingt eines (für Vergleiche).
 async function pickSttModel() {
+  if (LOKAL) return STT_FALLBACK;
   if (sttModelCache) return sttModelCache;
   if (process.env.STT) {
     sttModelCache = process.env.STT;
@@ -1183,6 +1202,7 @@ async function pickSttModel() {
 }
 
 async function pickTextModel() {
+  if (LOKAL) return TEXT_MODEL_FALLBACK;
   if (textModelCache) return textModelCache;
   const ids = await loadModelIds();
   textModelCache = TEXT_MODEL_PREFERENCE.find((id) => ids.has(id)) || TEXT_MODEL_FALLBACK;
@@ -1191,6 +1211,7 @@ async function pickTextModel() {
 }
 
 async function askTextModel(prompt, model) {
+  if (LOKAL) return { ok: true, status: 200, text: await lokal('frage', 'txt', prompt) };
   const res = await fetch(`${API}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -1575,6 +1596,13 @@ function shiftChapters(chapters, adRanges, duration) {
  * dem eigenen Rechner) passiert nichts und es bleibt bei der Originaldatei.
  */
 async function publishAudio(filePath, name) {
+  if (LOKAL) {
+    const klein = join(tmpdir(), `klein-${name}`);
+    await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', filePath, '-ac', '1', '-b:a', '64k', klein]);
+    await r2('hochladen', klein, `h/${name}`);
+    await unlink(klein).catch(() => {});
+    return `r2:h/${name}`;
+  }
   const repo = process.env.GITHUB_REPOSITORY;
   if (!repo || !process.env.GH_TOKEN) {
     log('   (keine GitHub-Umgebung - geschnittene Datei wird nicht abgelegt)');
@@ -1594,6 +1622,10 @@ async function publishAudio(filePath, name) {
   // gh benennt den Anhang nach der Datei - sie heisst deshalb schon richtig.
   await run('gh', ['release', 'upload', RELEASE_TAG, filePath, '--clobber', '--repo', repo]);
   return `https://github.com/${repo}/releases/download/${RELEASE_TAG}/${name}`;
+}
+
+async function r2(funktion, ...werte) {
+  await run('python3', ['-c', 'import sys; sys.path.insert(0, "tools"); import r2; getattr(r2, sys.argv[1])(*sys.argv[2:])', funktion, ...werte]);
 }
 
 // Anhänge löschen, die zu keiner behaltenen Folge mehr gehören.
@@ -1796,7 +1828,8 @@ async function analyzeEpisode(ep, podcast, structure, endMarker) {
   // ablegen. Scheitert das, bleibt es bei der Originaldatei und den
   // Marken - die App kommt mit beidem zurecht.
   let clean = null;
-  const cleanPath = join(tmpdir(), `${ep.guid}.mp3`);
+  const dateiName = createHash('sha1').update(ep.guid).digest('hex').slice(0, 12) + '.mp3';
+  const cleanPath = join(tmpdir(), dateiName);
   if (!podcast.werbung) {
     // Kein Schnitt nötig: Ohne eingebaute Werbung bleibt die Originaldatei
     // gleich, die Marken gelten direkt für sie. Das spart Speicher,
@@ -1810,11 +1843,11 @@ async function analyzeEpisode(ep, podcast, structure, endMarker) {
       await cutAds(audioPath, keep, cleanPath);
       const cleanDuration = await probeDuration(cleanPath);
       log(`   Geschnitten: ${fmt(duration)} -> ${fmt(cleanDuration)} (${werbeZeit} Sek. Werbung entfernt)`);
-      const url = await publishAudio(cleanPath, `${ep.guid}.mp3`);
+      const url = await publishAudio(cleanPath, dateiName);
       if (url) {
         clean = {
           url,
-          file: `${ep.guid}.mp3`,
+          file: dateiName,
           durationSeconds: Math.round(cleanDuration),
           chapters: shiftChapters(chapters, adRanges, duration)
         };
@@ -1823,6 +1856,7 @@ async function analyzeEpisode(ep, podcast, structure, endMarker) {
         clean.chapters.forEach((c) => log(`     ${fmt(c.start)}  ${c.title}`));
       }
     } catch (err) {
+      if (LOKAL) throw err;   // beim nächsten Nachtlauf erneut versuchen
       log(`   Schneiden fehlgeschlagen: ${err.message} - es bleibt bei der Originaldatei`);
     } finally {
       await unlink(cleanPath).catch(() => {});
@@ -1863,12 +1897,14 @@ async function main() {
     try { stand = { feeds: {}, fehler: {}, ...JSON.parse(await readFile(STAND_DATEI, 'utf8')) }; } catch { /* neu anfangen */ }
   }
 
-  // Feeds, die kostenlos geschnitten werden (tools/werbefrei.py), nie bezahlt analysieren.
-  const frei = existsSync('data/werbefrei.json')
-    ? Object.keys(JSON.parse(await readFile('data/werbefrei.json', 'utf8')).feeds || {}) : [];
+  // Kostenlos läuft nachts, was in data/werbefrei.json steht - das wird nie
+  // bezahlt analysiert.
+  const liste = existsSync('data/werbefrei.json') ? JSON.parse(await readFile('data/werbefrei.json', 'utf8')) : {};
+  const frei = Object.keys(liste.feeds || {});
+  const nachts = liste.nachts || [];
 
   for (const podcast of config.podcasts) {
-    if (frei.includes(podcast.feed)) continue;
+    if (frei.includes(podcast.feed) || LOKAL !== nachts.includes(podcast.id)) continue;
     if (ONLY && ![podcast.id, podcast.name].some((x) => String(x || '').toLowerCase() === ONLY)) continue;
 
     // Steht in der Tabelle weder "Werbung" noch "Sprungmarken" auf ja, gibt
@@ -1895,14 +1931,15 @@ async function main() {
       neuesteMs: episodes.length && Number.isFinite(episodes[0].pubDateMs) ? episodes[0].pubDateMs : null,
     };
 
-    const maxAgeHours = podcast.maxAgeHours ?? DEFAULT_MAX_AGE_HOURS;
+    const maxAgeHours = LOKAL ? 96 : (podcast.maxAgeHours ?? DEFAULT_MAX_AGE_HOURS);
 
     const count = Number.isFinite(EPISODES_OVERRIDE) && EPISODES_OVERRIDE > 0
       ? EPISODES_OVERRIDE
       : (podcast.episodes || 1);
 
     for (const ep of episodes.slice(0, count)) {
-      if (episodesStore[ep.guid] && !FORCE) {
+      const vorhanden = episodesStore[ep.guid];
+      if (vorhanden && !FORCE && !(LOKAL && !vorhanden.clean?.url?.startsWith('r2:'))) {
         log(`   schon analysiert: ${ep.title}`);
         continue;
       }
@@ -1966,7 +2003,15 @@ async function main() {
       if (kept[k].clean) kept[k] = { ...kept[k], clean: null };
     });
   }
-  await pruneAudio(behalten);
+  if (LOKAL) {
+    // Im Speicher liegt je Podcast nur die neueste Folge.
+    for (const alt of Object.values(store.episodes || {})) {
+      const c = alt.clean;
+      if (c && String(c.url).startsWith('r2:') && !behalten.has(c.file)) await r2('loeschen', `h/${c.file}`);
+    }
+  } else {
+    await pruneAudio(behalten);
+  }
 
   await writeFile(OUT_PATH, JSON.stringify({ updatedAt: new Date().toISOString(), episodes: kept }, null, 2) + '\n');
   log(`\nGespeichert: ${OUT_PATH} (${keys.length} Folgen)`);
