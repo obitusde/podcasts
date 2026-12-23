@@ -299,13 +299,12 @@ def ki_fragen(pfad, daten=None):
 def ki_bloecke(zeilen):
     """Werbeblöcke laut Sprachmodell: [(erste Zeile, letzte Zeile, was)]."""
     da = {m['id'] for m in ki_fragen('/models')['data']}
-    modell = next((m for m in KI_MODELLE if m in da), KI_MODELLE[-1])
+    modell = os.environ.get('KI_MODELL') or next((m for m in KI_MODELLE if m in da), KI_MODELLE[-1])
     text = '\n'.join(f'{i}|{t}' for i, (_, _, t) in enumerate(zeilen))
     antwort = ki_fragen('/chat/completions', {'model': modell, 'temperature': 0, 'usage': {'include': True},
                                               'messages': [{'role': 'user', 'content': AUFGABE + text}]})
     inhalt = antwort['choices'][0]['message']['content']
-    kosten = antwort.get('usage', {}).get('cost')
-    print(f'  Modell {modell}, Kosten {kosten} $', flush=True)
+    print(f"  Modell {modell}, Verbrauch {json.dumps(antwort.get('usage', {}))}", flush=True)
     bloecke = json.loads(re.search(r'\{.*\}', inhalt, re.S).group(0))['werbung']
     return [(int(b['von']), int(b['bis']), str(b.get('was', ''))) for b in bloecke
             if 0 <= int(b['von']) <= int(b['bis']) < len(zeilen)]
