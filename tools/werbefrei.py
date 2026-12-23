@@ -157,8 +157,8 @@ whisper = None
 
 AGENTEN = ('AppleCoreMedia/1.0 (iPhone)', 'Mozilla/5.0 (Linux; Android 14) Podcast', 'Python-urllib/3.12')
 WOERTER = {
-    'de': set('der die das und ich ist nicht ein eine du wir ihr mit für auf zu den dem es so aber auch noch wie was hat habe sind ja nein dann mal'.split()),
-    'en': set('the and you your with for is to of it that this on we our from now get at be are can today more all an or by'.split()),
+    'de': set('der die das und an ich ist nicht ein eine du wir ihr mit für auf zu den dem es so aber auch noch wie was hat habe sind ja nein dann mal'.split()),
+    'en': set('the and you your with for is to of it that this on we our from now get at be are can today more all or by'.split()),
     'fr': set('le la les et vous votre des une est pour avec dans que qui sur plus ce nous du au chez'.split()),
 }
 
