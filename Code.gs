@@ -1,7 +1,9 @@
 /**
  * Podcast RSS Proxy
- * Version: v3.0 (29.11.2026)
+ * Version: v3.1 (24.12.2026)
  * ------------------
+ * v3.1: Zeitgeber für die werbefreien Folgen - einmal die Funktion
+ *       "zeitgeberEinrichten" ausführen.
  * v3.0: Nichts, was Geld kostet, läuft mehr ohne "Ja" in der App.
  *       - DLF Audiobeiträge: der Zeitauslöser holt die Beiträge weiter,
  *         aber OHNE KI (vorher zweimal täglich ein Modellaufruf).
@@ -37,7 +39,7 @@ var DLF_AUDIO_MAX_DURATION_SECONDS = 300; // alles über 5 Min. wird verworfen
 var DLF_AUDIO_PROP_KEY = 'dlfAudioEpisodes_v1';
 
 // --- Sammlung: KI sortiert dasselbe Thema aus (nur nach "Ja" in der App) ---
-var CODE_VERSION = 'v3.0 (29.11.2026)';
+var CODE_VERSION = 'v3.1 (24.12.2026)';
 var SAMMLUNG_KI_MODEL = 'google/gemini-3.7-flash';
 var SAMMLUNG_KI_MAX_BEITRAEGE = 120;   // mehr schickt die App an einem Tag nicht
 var SAMMLUNG_KI_MAX_PRO_TAG = 30;      // Schutz: die Web-App ist öffentlich, mehr Aufrufe pro Tag werden abgelehnt
@@ -802,6 +804,47 @@ function handleAnalyseAnfrage() {
   }
   try { cache.put('analyse_angestossen', '1', ANALYSE_SPERRE_SEKUNDEN); } catch (e) {}
   return jsonResponse({ ok: true, gestartet: new Date().toISOString() });
+}
+
+// --- Werbefreie Folgen: morgens per Zeitgeber starten ---
+// Der Zeitplan von GitHub selbst ist unzuverlässig, deshalb stösst Google den
+// Lauf an. Ohne neue Folge endet er nach Sekunden und kostet nichts.
+var WERBEFREI_WORKFLOW = 'werbefrei.yml';
+var WERBEFREI_STUNDEN = [5, 6, 7, 8, 12];   // Uhr, Europe/Zurich
+
+/** Einmal von Hand ausführen: legt die Zeitauslöser an und startet sofort einen Lauf. */
+function zeitgeberEinrichten() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'starteWerbefrei') ScriptApp.deleteTrigger(t);
+  });
+  WERBEFREI_STUNDEN.forEach(function (stunde) {
+    ScriptApp.newTrigger('starteWerbefrei').timeBased().everyDays(1)
+      .atHour(stunde).nearMinute(15).inTimezone('Europe/Zurich').create();
+  });
+  Logger.log(WERBEFREI_STUNDEN.length + ' Zeitgeber angelegt.');
+  starteWerbefrei();
+}
+
+/** Stösst den Lauf auf GitHub an. Ein Fehler meldet Google per E-Mail. */
+function starteWerbefrei() {
+  var token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if (!token) throw new Error('GITHUB_TOKEN fehlt in den Script Properties');
+  var res = UrlFetchApp.fetch(
+    'https://api.github.com/repos/' + ANALYSE_REPO + '/actions/workflows/' + WERBEFREI_WORKFLOW + '/dispatches',
+    {
+      method: 'post',
+      contentType: 'application/json',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
+      payload: JSON.stringify({ ref: 'main' }),
+      muteHttpExceptions: true
+    }
+  );
+  if (res.getResponseCode() !== 204) throw new Error('GitHub antwortet mit HTTP ' + res.getResponseCode());
+  Logger.log('Lauf angestossen.');
 }
 
 /**

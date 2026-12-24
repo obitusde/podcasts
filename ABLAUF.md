@@ -34,7 +34,7 @@ Jede Folge wird dreimal geladen und vollständig abgeschrieben (auf GitHub, kost
 
 ## Zeiten
 
-Der Nachtlauf startet zwischen etwa 5 und 9 Uhr (Winterzeit) alle 20 Minuten. GitHub startet Zeitpläne oft verspätet. Fehlt die neue Folge morgens: GitHub → Actions → **Werbefreie Folgen** → **Run workflow** (Handelsblatt wenige Minuten, Fest & Flauschig etwa 1 Stunde je Folge).
+Das Google-Skript startet den Lauf um etwa 5, 6, 7, 8 und 12 Uhr (Zeitgeber; einmal einrichten: im Apps Script die Funktion `zeitgeberEinrichten` ausführen). Der Zeitplan in GitHub bleibt als Reserve, ist aber unzuverlässig. Fehlt die neue Folge: GitHub → Actions → **Werbefreie Folgen** → **Run workflow** (Handelsblatt wenige Minuten, Fest & Flauschig etwa 1 Stunde je Folge).
 
 ## Einmalige Einrichtung
 
