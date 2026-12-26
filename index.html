@@ -174,6 +174,36 @@
     cursor: pointer;
   }
 
+  .neu-btn {
+    display: block; width: 100%; min-height: 84px; margin-top: 18px;
+    border-radius: 18px; border: 3px solid var(--text); background: var(--player-btn-bg);
+    color: var(--text); font-family: inherit; font-size: 28px; font-weight: 800; cursor: pointer;
+  }
+  .card-weg {
+    position: absolute; top: 6px; right: 6px; width: 60px; height: 44px; padding: 0;
+    border-radius: 12px; border: 2px solid var(--border); background: var(--player-btn-bg);
+    color: var(--text); font-size: 30px; line-height: 1; cursor: pointer;
+  }
+  #skip-chapter.serie { font-size: 15px; line-height: 1.1; white-space: normal; }
+  #neu-dialog {
+    position: fixed; inset: 0; z-index: 80; overflow-y: auto;
+    background: var(--bg); padding: 20px; box-sizing: border-box;
+  }
+  #neu-dialog[hidden] { display: none; }
+  #neu-dialog h2 { font-size: 30px; margin: 0 0 16px; }
+  #neu-dialog p { font-size: 21px; color: var(--text-dim); }
+  #neu-dialog input {
+    width: 100%; box-sizing: border-box; min-height: 72px; font-size: 22px; padding: 0 14px;
+    border-radius: 14px; border: 3px solid var(--text); background: var(--bg-elevated); color: var(--text);
+  }
+  #neu-dialog button {
+    display: block; width: 100%; min-height: 80px; margin-top: 14px; padding: 8px 14px;
+    border-radius: 18px; border: 3px solid var(--text); background: var(--player-btn-bg);
+    color: var(--text); font-family: inherit; font-size: 25px; font-weight: 800; cursor: pointer;
+  }
+  #neu-dialog button.haupt { background: var(--accent); border-color: var(--accent); color: #101214; }
+  #neu-dialog .zahlen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+  #neu-dialog .zahlen button { margin: 0; }
   .speicher-btn.fehlt {
     border-color: var(--accent);
     color: var(--accent);
@@ -695,6 +725,7 @@
 
 <main>
   <div class="grid" id="grid"></div>
+  <button id="neu" type="button" class="neu-btn">+ Podcast hinzufügen</button>
   <button id="speicher" type="button" class="speicher-btn">Speicher-Adresse</button>
 </main>
 
@@ -708,6 +739,9 @@
   <button type="button" class="analyse-knopf analyse-nein" id="analyse-nein">NEIN<br>so lassen</button>
   <p class="analyse-hinweis" id="analyse-zaehler"></p>
 </div>
+
+<!-- Podcast oder Serie per Link hinzufügen -->
+<div id="neu-dialog" hidden></div>
 
 <div id="player-bar">
   <div class="player-inner">
@@ -882,7 +916,9 @@ async function loadConfigFile() {
   const frei = werbefrei.feeds || {};
   const nachts = werbefrei.nachts || [];
 
-  PODCASTS = daten.podcasts.map((p) => {
+  // Selbst hinzugefügte liefert das Apps Script sofort (siehe EIGENE PODCASTS),
+  // ihre Zeilen in der Datei wären veraltet.
+  PODCASTS = daten.podcasts.filter((p) => !String(p.id).startsWith('eigen-')).map((p) => {
     const eintrag = { id: p.id, name: p.name };
     if (p.feed) eintrag.feed = p.feed;
     if (p.type) eintrag.type = p.type;
@@ -1895,11 +1931,13 @@ function feedUrl(podcast) {
     : PROXY_URL + '?feed=' + encodeURIComponent(podcast.feed) +
       (podcast.minDurationSeconds ? '&minDuration=' + podcast.minDurationSeconds : '') +
       (podcast.titleContains ? '&titleContains=' + encodeURIComponent(podcast.titleContains) : '') +
-      (podcast.titleExcludes ? '&titleExcludes=' + encodeURIComponent(podcast.titleExcludes) : '');
+      (podcast.titleExcludes ? '&titleExcludes=' + encodeURIComponent(podcast.titleExcludes) : '') +
+      (podcast.serie ? '&serie=1' : '');
 }
 
 async function loadPodcast(podcast, card) {
   try {
+    card.istSerie = !!podcast.serie;
     const freie = podcast.frei ? await werbefreieFolgen(podcast) : [];
     let data = { episodes: freie };
     // Ohne fertig geschnittene Folge läuft der Podcast wie jeder andere.
@@ -1913,7 +1951,8 @@ async function loadPodcast(podcast, card) {
     card.classList.remove('loading', 'error');
     card.dataset.podcastName = podcast.name;
     data.episodes.forEach((ep) => { ep.title = cleanEpisodeTitle(ep.title); });
-    card.episodes = data.episodes; // neueste zuerst, Index 0 = neueste
+    if (podcast.serie) data.episodes = serienReihenfolge(data.episodes);
+    card.episodes = data.episodes; // neueste zuerst - bei Serien Teil 1 zuerst
 
     const allState = loadAllState();
     const pState = getPodcastState(allState, podcast.name);
@@ -1932,6 +1971,14 @@ async function loadPodcast(podcast, card) {
     // wiederfinden statt an der Position.
     if (freie.length) {
       pState.currentIndex = Math.max(0, data.episodes.findIndex((e) => e.guid === pState.currentGuid));
+    }
+    // Serie: immer der erste ungehörte Teil.
+    if (podcast.serie) {
+      if (podcast.startTeil > 1) {          // beim Hinzufügen gewählt
+        data.episodes.slice(0, podcast.startTeil - 1).forEach((e) => { pState.listened[e.guid] = true; });
+        podcast.startTeil = 1;
+      }
+      pState.currentIndex = Math.max(0, data.episodes.findIndex((e) => !pState.listened[e.guid]));
     }
     // Falls gespeicherter Index nicht mehr existiert (Feed kürzer geworden)
     if (pState.currentIndex >= data.episodes.length) {
@@ -2037,6 +2084,14 @@ function renderCard(card, podcastName, index, options) {
     return;
   }
 
+  if (card.istSerie) {
+    const alle = card.episodes.every((e) => pState.listened[e.guid]);
+    dateEl.innerHTML = (alle ? `Alle ${card.episodes.length} Teile gehört <span class="card-listened">✓</span>`
+      : `Teil ${index + 1} von ${card.episodes.length} · ${durationText}` +
+        (pState.listened[episode.guid] ? ' <span class="card-listened">✓ gehört</span>' : ''));
+    return;
+  }
+
   if (options.noOlder) {
     dateEl.innerHTML = 'Keine ältere Folge geladen <span class="card-listened">✓ gehört</span>';
   } else {
@@ -2109,6 +2164,26 @@ function onCardClick(card) {
       pState.currentIndex = ziel;
       saveAllState(allState);
     }
+    renderCard(card, podcastName, ziel);
+    playEpisode(card, podcastName, ziel);
+    return;
+  }
+
+  if (card.istSerie) {
+    // Die laufende Serie antippen blättert nicht weiter, sondern spielt weiter.
+    if (activeCard === card && !activeEpisodeEnded) {
+      showPlayerBar();
+      if (audio.paused) audio.play();
+      return;
+    }
+    let ziel = card.episodes.findIndex((e) => !pState.listened[e.guid]);
+    if (ziel === -1) {
+      if (!confirm('Alle Teile gehört. Wieder bei Teil 1 anfangen?')) return;
+      card.episodes.forEach((e) => { delete pState.listened[e.guid]; delete pState.progress[e.guid]; });
+      ziel = 0;
+    }
+    pState.currentIndex = ziel;
+    saveAllState(allState);
     renderCard(card, podcastName, ziel);
     playEpisode(card, podcastName, ziel);
     return;
@@ -2266,6 +2341,17 @@ audio.addEventListener('timeupdate', () => {
       }
       audio.currentTime = ad[1] + 0.05;
       updateTransportUI();
+      return;
+    }
+
+    // Serie: den gemerkten Abspann überspringen.
+    const abspann = activeCard && activeCard.istSerie
+      ? getPodcastState(loadAllState(), activeEpisode.podcastName).abspann : 0;
+    if (abspann && audio.duration > 600 && !audio.paused && !isSeeking &&
+        audio.duration - audio.currentTime <= abspann) {
+      audio.pause();
+      persistProgress();
+      handleEpisodeEnd();
       return;
     }
 
@@ -2448,6 +2534,20 @@ function updateChapterUI() {
   if (!chapterRow || !chapterListEl) return;
   const liste = themenEintraege();
 
+  const serie = !!(activeCard && activeCard.istSerie);
+  if (skipChapterBtn) {
+    skipChapterBtn.classList.toggle('serie', serie);
+    const text = serie ? 'Nächster Teil ⏭' : 'Thema ⏭';
+    if (skipChapterBtn.textContent !== text) skipChapterBtn.textContent = text;
+  }
+  if (serie) {
+    const idx = activeCard.episodes.findIndex((e) => activeEpisode && e.guid === activeEpisode.guid);
+    if (skipChapterBtn) skipChapterBtn.disabled = idx === -1 || idx + 1 >= activeCard.episodes.length && activeEpisodeEnded;
+    chapterRow.setAttribute('hidden', '');
+    themenSchluessel = '';
+    return;
+  }
+
   if (!liste) {
     if (skipChapterBtn) skipChapterBtn.disabled = true;   // keine Themen: Knopf grau
     themenSchluessel = '';
@@ -2537,6 +2637,10 @@ function skipToNextChapter() {
     sammlungSpringe(1);
     return;
   }
+  if (activeCard && activeCard.istSerie) {
+    naechsterTeil();
+    return;
+  }
   if (activeChapters.length === 0) return;
   const idx = currentChapterIndex();
   const next = activeChapters[idx + 1];
@@ -2562,7 +2666,7 @@ function goToEpisode(delta) {
   if (!activeCard || !activeEpisode || !activeCard.episodes) return;
   const idx = activeCard.episodes.findIndex(e => e.guid === activeEpisode.guid);
   if (idx === -1) return;
-  const target = idx + delta;
+  const target = idx + (activeCard.istSerie ? -delta : delta);
   if (target < 0 || target >= activeCard.episodes.length) return;
 
   const podcastName = activeEpisode.podcastName;
@@ -2582,8 +2686,11 @@ function updateEpisodeNavButtons() {
     idx = activeCard.episodes.findIndex(e => e.guid === activeEpisode.guid);
     total = activeCard.episodes.length;
   }
-  prevEpisodeBtn.disabled = idx === -1 || idx + 1 >= total;
-  nextEpisodeBtn.disabled = idx <= 0;
+  const serie = !!(activeCard && activeCard.istSerie);
+  prevEpisodeBtn.textContent = serie ? '◀ Teil davor' : '◀ älter';
+  nextEpisodeBtn.textContent = serie ? 'Teil danach ▶' : 'neuer ▶';
+  prevEpisodeBtn.disabled = serie ? idx <= 0 : idx === -1 || idx + 1 >= total;
+  nextEpisodeBtn.disabled = serie ? idx === -1 || idx + 1 >= total : idx <= 0;
 }
 
 if (prevEpisodeBtn) prevEpisodeBtn.addEventListener('click', () => goToEpisode(1));
@@ -3169,6 +3276,27 @@ function handleEpisodeEnd() {
     return;
   }
 
+  if (activeCard.istSerie) {
+    const karte = activeCard;
+    const fertig = karte.episodes.findIndex((e) => e.guid === activeEpisode.guid);
+    const weiter = fertig !== -1 && fertig + 1 < karte.episodes.length;
+    pState.currentIndex = weiter ? fertig + 1 : Math.max(0, fertig);
+    saveAllState(allState);
+    renderCard(karte, podcastName, pState.currentIndex);
+    if (weiter) {
+      const marke = ++sammlungMarke;
+      setTimeout(() => {
+        if (marke !== sammlungMarke) return;      // inzwischen etwas anderes gewählt
+        playEpisode(karte, podcastName, fertig + 1);
+      }, SAMMLUNG_PAUSE_MS);
+    } else {
+      hidePlayerBar();
+    }
+    updateEpisodeNavButtons();
+    updateTransportUI();
+    return;
+  }
+
   const finishedIndex = activeCard.episodes.findIndex(e => e.guid === activeEpisode.guid);
   const nextIndex = finishedIndex + 1; // eine Folge älter
   const hasOlder = finishedIndex !== -1 && nextIndex < activeCard.episodes.length;
@@ -3375,6 +3503,293 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+/* ============================================================
+   EIGENE PODCASTS UND SERIEN
+   Per Link oder Name hinzugefügt. Sie stehen in der Google-Tabelle
+   (ID "eigen-...", geschrieben vom Apps Script) und erscheinen
+   ganz unten. Nur sie lassen sich in der App löschen.
+   ============================================================ */
+
+const EIGENE_KEY = 'eigenePodcasts_v1';
+
+function eigeneGemerkt() {
+  try { return JSON.parse(localStorage.getItem(EIGENE_KEY)) || []; } catch (e) { return []; }
+}
+
+function merkeEigene(liste) {
+  try { localStorage.setItem(EIGENE_KEY, JSON.stringify(liste)); } catch (e) {}
+}
+
+function alsPodcast(p) {
+  return { id: p.id, name: p.name, feed: p.feed, titleContains: p.titleContains || '',
+    serie: !!p.serie, eigen: true, startTeil: p.startTeil };
+}
+
+function skriptSenden(daten) {
+  return fetch(PROXY_URL, { method: 'POST', body: JSON.stringify(daten) }).then((r) => r.json());
+}
+
+function neueKarte(podcast) {
+  const card = createCard(podcast);
+  const weg = document.createElement('button');
+  weg.type = 'button';
+  weg.className = 'card-weg';
+  weg.textContent = '×';
+  weg.setAttribute('aria-label', podcast.name + ' löschen');
+  weg.addEventListener('click', (e) => { e.stopPropagation(); loeschePodcast(card); });
+  card.style.position = 'relative';
+  card.querySelector('.card-podcast').style.cssText = 'padding-right:66px; min-height:40px';
+  card.prepend(weg);
+  return card;
+}
+
+// Karten an den Stand in der Tabelle angleichen (auch von anderen Geräten).
+async function gleicheEigeneAb() {
+  let antwort;
+  try {
+    antwort = await (await fetch(PROXY_URL + '?mode=eigene')).json();
+  } catch (e) {
+    return;                                  // ohne Netz gilt der gemerkte Stand
+  }
+  if (!antwort.ok) return;
+  merkeEigene(antwort.podcasts);
+  const ids = antwort.podcasts.map((p) => p.id);
+  Array.from(grid.children).filter((c) => c.podcast && c.podcast.eigen && !ids.includes(c.podcast.id))
+    .forEach(entferneKarte);
+  const da = Array.from(grid.children).filter((c) => c.podcast && c.podcast.eigen).map((c) => c.podcast.id);
+  antwort.podcasts.filter((p) => !da.includes(p.id)).forEach((p) => {
+    const podcast = alsPodcast(p);
+    PODCASTS.push(podcast);
+    loadPodcast(podcast, neueKarte(podcast));
+  });
+}
+
+function entferneKarte(card) {
+  if (activeCard === card) {
+    sammlungAbbrechen();
+    audio.pause();
+    audio.removeAttribute('src');
+    activeCard = null;
+    activeEpisode = null;
+    playerBar.classList.remove('visible');
+    syncMainPadding();
+  }
+  PODCASTS = PODCASTS.filter((p) => p.id !== card.podcast.id);
+  card.remove();
+}
+
+async function loeschePodcast(card) {
+  const podcast = card.podcast;
+  if (!confirm('"' + podcast.name + '" löschen?')) return;
+  try {
+    const antwort = await skriptSenden({ mode: 'podcastWeg', id: podcast.id });
+    if (!antwort.ok) throw new Error(antwort.error);
+  } catch (e) {
+    alert('Löschen hat nicht geklappt: ' + e.message);
+    return;
+  }
+  merkeEigene(eigeneGemerkt().filter((p) => p.id !== podcast.id));
+  const alles = loadAllState();
+  delete alles[podcast.name];
+  saveAllState(alles);
+  entferneKarte(card);
+}
+
+// Teile in Hörreihenfolge: nach Nummer im Titel, sonst nach Datum. Teile ohne
+// Nummer (z.B. "Update") kommen dem Datum nach dazwischen.
+function serienReihenfolge(folgen) {
+  const nummer = (e) => {
+    const m = /\((\d+)\s*\/\s*\d+\)/.exec(e.title) || /\b(?:Episode|Folge|Teil)\s+(\d+)/i.exec(e.title);
+    return m ? Number(m[1]) : null;
+  };
+  const zeit = (e) => new Date(e.pubDate).getTime() || 0;
+  const mit = folgen.filter((e) => nummer(e) !== null);
+  const eindeutig = new Set(mit.map(nummer)).size === mit.length;
+  if (!eindeutig || mit.length < folgen.length / 2) return folgen.slice().sort((a, b) => zeit(a) - zeit(b));
+  const liste = mit.sort((a, b) => nummer(a) - nummer(b));
+  folgen.filter((e) => nummer(e) === null).sort((a, b) => zeit(a) - zeit(b)).forEach((e) => {
+    let i = 0;
+    while (i < liste.length && zeit(liste[i]) <= zeit(e)) i++;
+    liste.splice(i, 0, e);
+  });
+  return liste;
+}
+
+// "Nächster Teil": Der laufende gilt als gehört. Wird kurz vor Schluss
+// gedrückt, ist der Rest der Abspann - er wird künftig übersprungen.
+function naechsterTeil() {
+  if (!activeEpisode || !activeCard) return;
+  const alles = loadAllState();
+  const pState = getPodcastState(alles, activeEpisode.podcastName);
+  const rest = audio.duration - audio.currentTime;
+  if (audio.duration > 600 && rest >= 5 && rest <= 180) pState.abspann = Math.round(rest);
+  pState.listened[activeEpisode.guid] = true;
+  delete pState.progress[activeEpisode.guid];
+  saveAllState(alles);
+  const karte = activeCard;
+  const name = activeEpisode.podcastName;
+  const weiter = karte.episodes.findIndex((e) => e.guid === activeEpisode.guid) + 1;
+  audio.pause();
+  activeEpisodeEnded = true;
+  if (weiter > 0 && weiter < karte.episodes.length) {
+    pState.currentIndex = weiter;
+    saveAllState(alles);
+    renderCard(karte, name, weiter);
+    playEpisode(karte, name, weiter);
+  } else {
+    renderCard(karte, name, karte.episodes.length - 1);
+    hidePlayerBar();
+    updateTransportUI();
+  }
+}
+
+/* --- Hinzufügen -------------------------------------------------------- */
+
+const neuDialog = document.getElementById('neu-dialog');
+
+// Ein Schritt im Dialog: Überschrift, Inhalt, immer ein Abbrechen-Knopf.
+function dialogSchritt(titel, hinweis) {
+  neuDialog.textContent = '';
+  neuDialog.hidden = false;
+  const h = document.createElement('h2');
+  h.textContent = titel;
+  const inhalt = document.createElement('div');
+  const p = document.createElement('p');
+  p.textContent = hinweis || '';
+  const zu = document.createElement('button');
+  zu.type = 'button';
+  zu.textContent = 'Abbrechen';
+  zu.addEventListener('click', () => { neuDialog.hidden = true; });
+  neuDialog.append(h, p, inhalt, zu);
+  return inhalt;
+}
+
+function dialogKnopf(ziel, text, tun, haupt) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  if (haupt) b.className = 'haupt';
+  b.addEventListener('click', tun);
+  ziel.appendChild(b);
+}
+
+function neuStart(meldung) {
+  const inhalt = dialogSchritt('Podcast hinzufügen', meldung || 'Link einfügen (z. B. aus ARD Sounds über "Teilen") oder den Namen eintippen.');
+  const feld = document.createElement('input');
+  feld.type = 'text';
+  feld.placeholder = 'Link oder Name';
+  inhalt.appendChild(feld);
+  dialogKnopf(inhalt, 'Suchen', () => suchePodcast(feld.value), true);
+  feld.addEventListener('keydown', (e) => { if (e.key === 'Enter') suchePodcast(feld.value); });
+}
+
+// Aus einem Link den Suchbegriff bzw. die Feed-Adresse gewinnen.
+function deuteEingabe(text) {
+  const url = (/https?:\/\/\S+/.exec(text) || [])[0];
+  if (!url) return { begriff: text.trim() };
+  const ard = /ard(?:sounds|audiothek)\.de\/(?:sendung|show)\/([^/?#]+)\//i.exec(url);
+  if (ard) return { begriff: decodeURIComponent(ard[1]).replace(/-/g, ' ') };
+  const apple = /podcasts\.apple\.com\/.*\/id(\d+)/i.exec(url);
+  if (apple) return { appleId: apple[1] };
+  if (/ard(sounds|audiothek)\.de/i.test(url)) return { folge: true };
+  return { feed: url };
+}
+
+// Apples Podcast-Verzeichnis, als JSONP (geht ohne Freigabe-Kopfzeilen).
+function appleSuche(adresse) {
+  return new Promise((gut, schlecht) => {
+    const name = 'apple' + Date.now();
+    const skript = document.createElement('script');
+    const fertig = () => { clearTimeout(uhr); delete window[name]; skript.remove(); };
+    const uhr = setTimeout(() => { fertig(); schlecht(new Error('keine Antwort')); }, 15000);
+    window[name] = (daten) => { fertig(); gut(daten.results || []); };
+    skript.onerror = () => { fertig(); schlecht(new Error('nicht erreichbar')); };
+    skript.src = adresse + '&callback=' + name;
+    document.head.appendChild(skript);
+  });
+}
+
+async function suchePodcast(text) {
+  const was = deuteEingabe(text || '');
+  if (was.folge) return neuStart('Das ist der Link einer einzelnen Folge. Bitte die Sendung öffnen und deren Link teilen - oder den Namen eintippen.');
+  if (was.feed) return waehleSerie(was.feed, '');
+  if (!was.appleId && !was.begriff) return;
+  dialogSchritt('Suche …', was.begriff || '');
+  let treffer;
+  try {
+    treffer = await appleSuche(was.appleId
+      ? 'https://itunes.apple.com/lookup?id=' + was.appleId + '&country=de'
+      : 'https://itunes.apple.com/search?entity=podcast&country=de&limit=5&term=' + encodeURIComponent(was.begriff));
+  } catch (e) {
+    return neuStart('Die Suche ist gerade nicht erreichbar (' + e.message + ').');
+  }
+  treffer = treffer.filter((t) => t.feedUrl);
+  if (!treffer.length) return neuStart('Nichts gefunden. Versuch es mit dem Namen der Sendung.');
+  if (treffer.length === 1) return waehleSerie(treffer[0].feedUrl, was.begriff);
+  const inhalt = dialogSchritt('Welcher Podcast?');
+  treffer.forEach((t, i) => dialogKnopf(inhalt, t.collectionName, () => waehleSerie(t.feedUrl, was.begriff), i === 0));
+}
+
+async function waehleSerie(feed, begriff) {
+  dialogSchritt('Lese die Folgen …');
+  let info;
+  try {
+    info = await (await fetch(PROXY_URL + '?mode=serien&feed=' + encodeURIComponent(feed))).json();
+    if (!info.ok) throw new Error(info.error || 'Bitte das Google-Skript neu bereitstellen');
+  } catch (e) {
+    return neuStart('Hat nicht geklappt: ' + e.message);
+  }
+  const inhalt = dialogSchritt(info.name, 'Was soll in die App?');
+  const gesucht = (begriff || '').toLowerCase();
+  const passt = (g) => !!gesucht && (gesucht.includes(g.name.toLowerCase()) || g.name.toLowerCase().includes(gesucht));
+  info.gruppen.slice().sort((a, b) => passt(b) - passt(a)).forEach((g) => {
+    dialogKnopf(inhalt, 'Serie „' + g.name + '“ (' + g.anzahl + ' Teile)',
+      () => waehleStart({ feed, name: g.name, filter: g.filter, serie: true }), passt(g));
+  });
+  if (info.anzahl <= 40) {
+    dialogKnopf(inhalt, 'Alles als Serie, ab Teil 1 (' + info.anzahl + ')',
+      () => waehleStart({ feed, name: info.name, filter: '', serie: true }));
+  }
+  dialogKnopf(inhalt, 'Ganzer Podcast, neueste zuerst',
+    () => speichereNeu({ feed, name: info.name, filter: '', serie: false }, 1));
+}
+
+// Bei welchem Teil soll es losgehen? Frühere gelten als gehört.
+async function waehleStart(neu) {
+  dialogSchritt('Lese die Teile …');
+  let teile = [];
+  try {
+    const data = await (await fetch(feedUrl({ feed: neu.feed, titleContains: neu.filter }) + '&serie=1')).json();
+    teile = serienReihenfolge(data.episodes || []);
+  } catch (e) {}
+  if (teile.length < 2 || teile.length > 40) return speichereNeu(neu, 1);
+  const inhalt = dialogSchritt(neu.name, 'Bei welchem Teil soll es losgehen?');
+  const zahlen = document.createElement('div');
+  zahlen.className = 'zahlen';
+  teile.forEach((t, i) => dialogKnopf(zahlen, String(i + 1), () => speichereNeu(neu, i + 1), i === 0));
+  inhalt.appendChild(zahlen);
+}
+
+async function speichereNeu(neu, startTeil) {
+  dialogSchritt('Speichere …', neu.name);
+  let antwort;
+  try {
+    antwort = await skriptSenden({ mode: 'podcastNeu', name: neu.name, feed: neu.feed, filter: neu.filter, serie: neu.serie });
+    if (!antwort.ok) throw new Error(antwort.error);
+  } catch (e) {
+    return neuStart('Speichern hat nicht geklappt: ' + e.message);
+  }
+  neuDialog.hidden = true;
+  merkeEigene(eigeneGemerkt().concat(antwort.podcast));
+  const podcast = alsPodcast(Object.assign({ startTeil }, antwort.podcast));
+  PODCASTS.push(podcast);
+  const card = neueKarte(podcast);
+  loadPodcast(podcast, card);
+  card.scrollIntoView({ block: 'center' });
+}
+
+document.getElementById('neu').addEventListener('click', () => neuStart());
+
 /* Init */
 async function init() {
   const speicherKnopf = document.getElementById('speicher');
@@ -3397,11 +3812,16 @@ async function init() {
 
   // Die Sammlung braucht alle Feeds, also erst laden, dann bauen. Die
   // Kacheln erscheinen trotzdem einzeln, sobald ihr Feed da ist.
-  await Promise.all(getOrderedPodcasts().map((podcast) => {
-    const card = createCard(podcast);
-    return loadPodcast(podcast, card);
-  }));
+  const laden = getOrderedPodcasts().map((podcast) => loadPodcast(podcast, createCard(podcast)));
+  // Eigene zuletzt, also ganz unten - erst der gemerkte Stand, dann abgleichen.
+  eigeneGemerkt().forEach((p) => {
+    const podcast = alsPodcast(p);
+    PODCASTS.push(podcast);
+    laden.push(loadPodcast(podcast, neueKarte(podcast)));
+  });
+  await Promise.all(laden);
   zeigeSammlung();
+  gleicheEigeneAb();
   setzeAnalyseFort();
   fragenWennOffen('start');
 }

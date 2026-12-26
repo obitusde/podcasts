@@ -32,6 +32,14 @@ Jede Folge wird dreimal geladen und vollständig abgeschrieben (auf GitHub, kost
 - Gehörte Folgen verschwinden aus der Liste.
 - An wenigen Folgen erprobt; einzelne Spots können durchrutschen. Welche Stellen geschnitten wurden, steht in `data/werbefrei.json`.
 
+## Eigene Podcasts und Serien
+
+- In der App unten **+ Podcast hinzufügen**: Link (ARD Sounds, Apple Podcasts, Feed-Adresse) oder Namen eingeben. Gesucht wird im Apple-Verzeichnis.
+- **Serie:** Teil 1 zuerst, Teile laufen nacheinander. **Nächster Teil** markiert den laufenden als gehört. Wird der Knopf in den letzten 3 Minuten gedrückt, merkt sich die App die Abspannlänge und überspringt sie bei den folgenden Teilen (nur auf diesem Gerät).
+- Sie stehen in der Google-Tabelle (ID beginnt mit `eigen-`), erscheinen ganz unten und lassen sich in der App mit × löschen. Andere Zeilen ändert die App nicht.
+- Sie laufen weder durch die bezahlte Analyse noch wird Werbung geschnitten.
+- Einmalig: `Code.gs` ins Apps Script einfügen, Funktion `tabelleTesten` ausführen (Zugriff erlauben), dann Bereitstellungen verwalten → Neue Version.
+
 ## Zeiten
 
 Das Google-Skript startet den Lauf um etwa 5, 6, 7, 8 und 12 Uhr (Zeitgeber; einmal einrichten: im Apps Script die Funktion `zeitgeberEinrichten` ausführen). Der Zeitplan in GitHub bleibt als Reserve, ist aber unzuverlässig. Fehlt die neue Folge: GitHub → Actions → **Werbefreie Folgen** → **Run workflow** (Handelsblatt wenige Minuten, Fest & Flauschig etwa 1 Stunde je Folge).

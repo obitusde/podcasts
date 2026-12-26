@@ -1,7 +1,10 @@
 /**
  * Podcast RSS Proxy
- * Version: v3.1 (24.12.2026)
+ * Version: v3.2 (26.12.2026)
  * ------------------
+ * v3.2: Podcasts und Serien aus der App hinzufügen und löschen (stehen in
+ *       der Tabelle). Einmal "tabelleTesten" ausführen (Schreibzugriff
+ *       erlauben), dann neu bereitstellen.
  * v3.1: Zeitgeber für die werbefreien Folgen - einmal die Funktion
  *       "zeitgeberEinrichten" ausführen.
  * v3.0: Nichts, was Geld kostet, läuft mehr ohne "Ja" in der App.
@@ -39,7 +42,7 @@ var DLF_AUDIO_MAX_DURATION_SECONDS = 300; // alles über 5 Min. wird verworfen
 var DLF_AUDIO_PROP_KEY = 'dlfAudioEpisodes_v1';
 
 // --- Sammlung: KI sortiert dasselbe Thema aus (nur nach "Ja" in der App) ---
-var CODE_VERSION = 'v3.1 (24.12.2026)';
+var CODE_VERSION = 'v3.2 (26.12.2026)';
 var SAMMLUNG_KI_MODEL = 'google/gemini-3.7-flash';
 var SAMMLUNG_KI_MAX_BEITRAEGE = 120;   // mehr schickt die App an einem Tag nicht
 var SAMMLUNG_KI_MAX_PRO_TAG = 30;      // Schutz: die Web-App ist öffentlich, mehr Aufrufe pro Tag werden abgelehnt
@@ -107,6 +110,14 @@ function doGet(e) {
     return handleAnalyseAnfrage();
   }
 
+  if (params.mode === 'eigene') {
+    return handleEigene();
+  }
+
+  if (params.mode === 'serien') {
+    return handleSerien(params.feed);
+  }
+
   var feedUrl = params.feed;
   if (!feedUrl) {
     return jsonResponse({ error: 'Parameter "feed" fehlt' });
@@ -128,9 +139,12 @@ function doGet(e) {
   // "alle ausser X"-Kachel bauen, parallel zu einer "nur X"-Kachel.
   var titleExcludes = params.titleExcludes ? params.titleExcludes.toLowerCase() : '';
 
+  // Serie: alle Teile liefern (ohne Trailer und ohne Beschreibung).
+  var serie = params.serie === '1';
+
   var cache = CacheService.getScriptCache();
   var cacheKey = 'feed_' + Utilities.base64EncodeWebSafe(
-    Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, feedUrl + '|' + minDuration + '|' + titleContains + '|' + titleExcludes)
+    Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, feedUrl + '|' + minDuration + '|' + titleContains + '|' + titleExcludes + '|' + serie)
   );
   var cached = cache.get(cacheKey);
   if (cached) {
@@ -176,10 +190,11 @@ function doGet(e) {
     if (minDuration > 0) scanMultiplier = Math.max(scanMultiplier, 8);
     if (titleContains) scanMultiplier = Math.max(scanMultiplier, 15);
     if (titleExcludes) scanMultiplier = Math.max(scanMultiplier, 2);
-    var scanLimit = Math.min(items.length, MAX_EPISODES * scanMultiplier);
+    var maxEpisodes = serie ? SERIE_MAX_TEILE : MAX_EPISODES;
+    var scanLimit = serie ? items.length : Math.min(items.length, MAX_EPISODES * scanMultiplier);
     var episodes = [];
 
-    for (var i = 0; i < scanLimit && episodes.length < MAX_EPISODES; i++) {
+    for (var i = 0; i < scanLimit && episodes.length < maxEpisodes; i++) {
       var item = items[i];
       var enclosure = item.getChild('enclosure');
       var audioUrl = enclosure && enclosure.getAttribute('url') ? enclosure.getAttribute('url').getValue() : null;
@@ -192,6 +207,8 @@ function doGet(e) {
       if (titleExcludes && rawTitle && rawTitle.toLowerCase().indexOf(titleExcludes) !== -1) {
         continue; // Titel matcht den Ausschluss-Filter
       }
+
+      if (serie && /\btrailer\b/i.test(rawTitle || '')) continue;
 
       var durationText = getItunesText(item, itunesNs, 'duration');
       var durationSeconds = parseDurationToSeconds(durationText);
@@ -210,7 +227,7 @@ function doGet(e) {
         audioUrl: audioUrl,
         imageUrl: getItemImage(item, itunesNs) || channelImage,
         duration: durationText || null,
-        description: cleanDescription(getText(item, 'description'))
+        description: serie ? '' : cleanDescription(getText(item, 'description'))
       });
     }
 
@@ -225,7 +242,8 @@ function doGet(e) {
       episodes: episodes
     };
 
-    cache.put(cacheKey, JSON.stringify(result), CACHE_SECONDS);
+    // Sehr lange Listen passen nicht in den Zwischenspeicher - dann ohne.
+    try { cache.put(cacheKey, JSON.stringify(result), CACHE_SECONDS); } catch (e) {}
     return jsonResponse(result, false);
   } catch (err) {
     return jsonResponse({ error: err.toString() });
@@ -669,6 +687,8 @@ function doPost(e) {
     PropertiesService.getScriptProperties().setProperty('gehoert', String(body.guid || '').substring(0, 200));
     return jsonResponse({ ok: true });
   }
+  if (body.mode === 'podcastNeu') return handlePodcastNeu(body);
+  if (body.mode === 'podcastWeg') return handlePodcastWeg(body);
   return jsonResponse({ ok: false, error: 'unbekannter mode' });
 }
 
@@ -845,6 +865,170 @@ function starteWerbefrei() {
   );
   if (res.getResponseCode() !== 204) throw new Error('GitHub antwortet mit HTTP ' + res.getResponseCode());
   Logger.log('Lauf angestossen.');
+}
+
+// --- Selbst hinzugefügte Podcasts -----------------------------------------
+// Sie stehen als gewöhnliche Zeilen in der Tabelle "Podcast-Konfiguration".
+// Die ID beginnt mit "eigen-" - NUR solche Zeilen darf die App ändern.
+// "eigen-s-..." = Serie (Teil 1 zuerst), "eigen-n-..." = neueste zuerst.
+var TABELLE_ID = '1V4xwa3wT8RdRpKyI88jVOPGFYwKwTN0luh8kEAy8Qv0';
+var EIGENE_MAX = 30;           // die Web-App ist öffentlich: Obergrenze
+var SERIE_MAX_TEILE = 200;
+
+/** Einmal von Hand ausführen, damit Google den Zugriff auf die Tabelle erlaubt. */
+function tabelleTesten() {
+  var t = tabelleLesen();
+  Logger.log('Tabelle gelesen: ' + (t.werte.length - 1) + ' Zeilen.');
+  t.blatt.getRange(1, 1).setValue(t.werte[0][0]);   // prüft auch das Schreiben
+  Logger.log('Schreiben erlaubt.');
+}
+
+function spaltenName(text) {
+  return String(text).toLowerCase()
+    .replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')
+    .replace(/\(.*?\)/g, '').replace(/[^a-z]/g, '');
+}
+
+function tabelleLesen() {
+  var blatt = SpreadsheetApp.openById(TABELLE_ID).getSheets()[0];
+  var werte = blatt.getDataRange().getValues();
+  var spalte = {};
+  werte[0].forEach(function (kopf, i) { spalte[spaltenName(kopf)] = i; });
+  ['id', 'name', 'feedurl', 'nurtitelmit'].forEach(function (k) {
+    if (spalte[k] === undefined) throw new Error('In der Tabelle fehlt die Spalte ' + k);
+  });
+  return { blatt: blatt, werte: werte, spalte: spalte };
+}
+
+function eigeneAus(t) {
+  return t.werte.slice(1).filter(function (z) {
+    return String(z[t.spalte.id]).indexOf('eigen-') === 0 &&
+      String(z[t.spalte.aktiv]).toLowerCase() !== 'nein';
+  }).map(function (z) {
+    return {
+      id: String(z[t.spalte.id]),
+      name: String(z[t.spalte.name]),
+      feed: String(z[t.spalte.feedurl]),
+      titleContains: String(z[t.spalte.nurtitelmit] || ''),
+      serie: String(z[t.spalte.id]).indexOf('eigen-s-') === 0
+    };
+  });
+}
+
+function handleEigene() {
+  try {
+    return jsonResponse({ ok: true, podcasts: eigeneAus(tabelleLesen()) });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err.message || err) });
+  }
+}
+
+// Text für eine Tabellenzelle: nie als Formel auswerten lassen.
+function zelle(text, laenge) {
+  return String(text || '').replace(/[\r\n\t]+/g, ' ').trim().replace(/^[=+\-@\s]+/, '').substring(0, laenge);
+}
+
+function handlePodcastNeu(body) {
+  var feed = String(body.feed || '').trim();
+  var name = zelle(body.name, 80);
+  var filter = zelle(body.filter, 80);
+  if (!/^https?:\/\/[^\s"'<>]{4,400}$/.test(feed)) return jsonResponse({ ok: false, error: 'Keine gültige Feed-Adresse' });
+  if (!name) return jsonResponse({ ok: false, error: 'Name fehlt' });
+
+  var sperre = LockService.getScriptLock();
+  try {
+    sperre.waitLock(10000);
+    var t = tabelleLesen();
+    var eigene = eigeneAus(t);
+    if (eigene.length >= EIGENE_MAX) return jsonResponse({ ok: false, error: 'Zu viele eigene Podcasts - bitte zuerst einen löschen' });
+    if (eigene.some(function (p) { return p.feed === feed && p.titleContains === filter; })) {
+      return jsonResponse({ ok: false, error: 'Diesen Podcast gibt es schon' });
+    }
+    var namen = t.werte.slice(1).map(function (z) { return String(z[t.spalte.name]); });
+    var frei = name;
+    for (var n = 2; namen.indexOf(frei) !== -1; n++) frei = name + ' (' + n + ')';
+
+    var id = 'eigen-' + (body.serie ? 's' : 'n') + '-' + Date.now().toString(36);
+    var zeile = t.werte[0].map(function () { return ''; });
+    var setze = function (spalte, wert) { if (t.spalte[spalte] !== undefined) zeile[t.spalte[spalte]] = wert; };
+    setze('id', id);
+    setze('aktiv', 'ja');
+    setze('name', frei);
+    setze('feedurl', feed);
+    setze('nurtitelmit', filter);
+    setze('werbung', 'nein');        // nie in die bezahlte Analyse
+    setze('sprungmarken', 'nein');
+    setze('folgen', 1);
+    setze('sammlung', 'nein');
+    t.blatt.appendRow(zeile);
+    return jsonResponse({ ok: true, podcast: { id: id, name: frei, feed: feed, titleContains: filter, serie: !!body.serie } });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err.message || err) });
+  } finally {
+    sperre.releaseLock();
+  }
+}
+
+function handlePodcastWeg(body) {
+  var id = String(body.id || '');
+  if (id.indexOf('eigen-') !== 0) return jsonResponse({ ok: false, error: 'Nur selbst hinzugefügte Podcasts können gelöscht werden' });
+  var sperre = LockService.getScriptLock();
+  try {
+    sperre.waitLock(10000);
+    var t = tabelleLesen();
+    for (var i = t.werte.length - 1; i >= 1; i--) {
+      if (String(t.werte[i][t.spalte.id]) === id) t.blatt.deleteRow(i + 1);
+    }
+    return jsonResponse({ ok: true });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err.message || err) });
+  } finally {
+    sperre.releaseLock();
+  }
+}
+
+/**
+ * Teilserien eines Feeds, erkannt am gemeinsamen Titelanfang vor ":" oder "|"
+ * ("Staatsgeheimnis 9/11: Cover-Up (1/5)"). Trailer zählen nicht.
+ */
+function serienAusTiteln(titel) {
+  var gruppen = {};
+  var reihenfolge = [];
+  titel.forEach(function (t) {
+    if (!t || /\btrailer\b/i.test(t)) return;
+    var m = /^(.{3,60}?)\s*([:|])\s/.exec(t);
+    if (!m) return;
+    var filter = t.substring(0, t.indexOf(m[2], m[1].length) + 1);
+    if (!gruppen[filter]) {
+      gruppen[filter] = { filter: filter, name: m[1], anzahl: 0 };
+      reihenfolge.push(filter);
+    }
+    gruppen[filter].anzahl++;
+  });
+  return reihenfolge.map(function (f) { return gruppen[f]; })
+    .filter(function (g) { return g.anzahl >= 2; })
+    .slice(0, 12);
+}
+
+function handleSerien(feedUrl) {
+  if (!/^https?:\/\//.test(feedUrl || '')) return jsonResponse({ ok: false, error: 'Keine Feed-Adresse' });
+  try {
+    var res = UrlFetchApp.fetch(feedUrl, { muteHttpExceptions: true, followRedirects: true });
+    if (res.getResponseCode() >= 400) return jsonResponse({ ok: false, error: 'Feed antwortet mit HTTP ' + res.getResponseCode() });
+    var channel = XmlService.parse(res.getContentText()).getRootElement().getChild('channel');
+    if (!channel) return jsonResponse({ ok: false, error: 'Das ist kein Podcast-Feed' });
+    var titel = channel.getChildren('item')
+      .filter(function (item) { return item.getChild('enclosure'); })
+      .map(function (item) { return getText(item, 'title') || ''; });
+    return jsonResponse({
+      ok: true,
+      name: getText(channel, 'title'),
+      anzahl: titel.filter(function (t) { return !/\btrailer\b/i.test(t); }).length,
+      gruppen: serienAusTiteln(titel)
+    });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: 'Feed nicht lesbar: ' + (err.message || err) });
+  }
 }
 
 /**
