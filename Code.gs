@@ -1,7 +1,8 @@
 /**
  * Podcast RSS Proxy
- * Version: v3.2 (26.12.2026)
+ * Version: v3.3 (26.12.2026)
  * ------------------
+ * v3.3: ARD-Sendungen direkt bei der ARD Audiothek lesen.
  * v3.2: Podcasts und Serien aus der App hinzufügen und löschen (stehen in
  *       der Tabelle). Einmal "tabelleTesten" ausführen (Schreibzugriff
  *       erlauben), dann neu bereitstellen.
@@ -42,7 +43,7 @@ var DLF_AUDIO_MAX_DURATION_SECONDS = 300; // alles über 5 Min. wird verworfen
 var DLF_AUDIO_PROP_KEY = 'dlfAudioEpisodes_v1';
 
 // --- Sammlung: KI sortiert dasselbe Thema aus (nur nach "Ja" in der App) ---
-var CODE_VERSION = 'v3.2 (26.12.2026)';
+var CODE_VERSION = 'v3.3 (26.12.2026)';
 var SAMMLUNG_KI_MODEL = 'google/gemini-3.7-flash';
 var SAMMLUNG_KI_MAX_BEITRAEGE = 120;   // mehr schickt die App an einem Tag nicht
 var SAMMLUNG_KI_MAX_PRO_TAG = 30;      // Schutz: die Web-App ist öffentlich, mehr Aufrufe pro Tag werden abgelehnt
@@ -141,6 +142,8 @@ function doGet(e) {
 
   // Serie: alle Teile liefern (ohne Trailer und ohne Beschreibung).
   var serie = params.serie === '1';
+
+  if (istArdSendung(feedUrl)) return handleArdSendung(feedUrl, titleContains, serie);
 
   var cache = CacheService.getScriptCache();
   var cacheKey = 'feed_' + Utilities.base64EncodeWebSafe(
@@ -1010,9 +1013,70 @@ function serienAusTiteln(titel) {
     .slice(0, 12);
 }
 
+// --- ARD-Sendungen ohne Umweg ----------------------------------------------
+// Ein ARD-Sounds-Link enthält die Kennung der Sendung. Als "Feed-Adresse"
+// steht dann die Adresse der ARD-Schnittstelle in der Tabelle.
+function istArdSendung(url) {
+  return /^https:\/\/api\.ardaudiothek\.de\/programsets\/urn:ard:show:[0-9a-z]+$/i.test(url || '');
+}
+
+/** {name, folgen: [...]} - neueste zuerst. */
+function ardLesen(url) {
+  var res = UrlFetchApp.fetch(url + '?limit=200', { muteHttpExceptions: true, followRedirects: true });
+  if (res.getResponseCode() >= 400) res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+  if (res.getResponseCode() >= 400) throw new Error('ARD antwortet mit HTTP ' + res.getResponseCode());
+  var sendung = (JSON.parse(res.getContentText()).data || {}).programSet;
+  if (!sendung) throw new Error('Sendung bei der ARD nicht gefunden');
+  var bild = function (x) {
+    var u = x && x.image && (x.image.url1X1 || x.image.url) || '';
+    return u.replace('{width}', '448');
+  };
+  var folgen = ((sendung.items || {}).nodes || []).map(function (n) {
+    var ton = (n.audios || [])[0] || {};
+    return {
+      guid: String(n.id || ton.url || ''),
+      title: n.title || '',
+      pubDate: n.publishDate || n.publicationStartDateAndTime || '',
+      audioUrl: ton.url || ton.downloadUrl || '',
+      imageUrl: bild(n) || bild(sendung),
+      duration: n.duration ? String(n.duration) : null,
+      description: ''
+    };
+  }).filter(function (f) { return f.audioUrl; });
+  folgen.sort(function (a, b) { return (Date.parse(b.pubDate) || 0) - (Date.parse(a.pubDate) || 0); });
+  return { name: sendung.title || 'ARD', folgen: folgen };
+}
+
+function handleArdSendung(url, titleContains, serie) {
+  try {
+    var ard = ardLesen(url);
+    var folgen = ard.folgen.filter(function (f) {
+      if (titleContains && f.title.toLowerCase().indexOf(titleContains) === -1) return false;
+      return !(serie && /\btrailer\b/i.test(f.title));
+    }).slice(0, serie ? SERIE_MAX_TEILE : MAX_EPISODES);
+    if (!folgen.length) return jsonResponse({ error: 'Keine Episode mit Audio-Datei gefunden' });
+    return jsonResponse({ podcastTitle: ard.name, episodes: folgen });
+  } catch (err) {
+    return jsonResponse({ error: String(err.message || err) });
+  }
+}
+
+function serienAntwort(name, titel) {
+  return jsonResponse({
+    ok: true,
+    name: name,
+    anzahl: titel.filter(function (t) { return !/\btrailer\b/i.test(t); }).length,
+    gruppen: serienAusTiteln(titel)
+  });
+}
+
 function handleSerien(feedUrl) {
   if (!/^https?:\/\//.test(feedUrl || '')) return jsonResponse({ ok: false, error: 'Keine Feed-Adresse' });
   try {
+    if (istArdSendung(feedUrl)) {
+      var ard = ardLesen(feedUrl);
+      return serienAntwort(ard.name, ard.folgen.map(function (f) { return f.title; }));
+    }
     var res = UrlFetchApp.fetch(feedUrl, { muteHttpExceptions: true, followRedirects: true });
     if (res.getResponseCode() >= 400) return jsonResponse({ ok: false, error: 'Feed antwortet mit HTTP ' + res.getResponseCode() });
     var channel = XmlService.parse(res.getContentText()).getRootElement().getChild('channel');
@@ -1020,12 +1084,7 @@ function handleSerien(feedUrl) {
     var titel = channel.getChildren('item')
       .filter(function (item) { return item.getChild('enclosure'); })
       .map(function (item) { return getText(item, 'title') || ''; });
-    return jsonResponse({
-      ok: true,
-      name: getText(channel, 'title'),
-      anzahl: titel.filter(function (t) { return !/\btrailer\b/i.test(t); }).length,
-      gruppen: serienAusTiteln(titel)
-    });
+    return serienAntwort(getText(channel, 'title'), titel);
   } catch (err) {
     return jsonResponse({ ok: false, error: 'Feed nicht lesbar: ' + (err.message || err) });
   }

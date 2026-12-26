@@ -3704,8 +3704,11 @@ function neuStart(meldung) {
 function deuteEingabe(text) {
   const url = (/https?:\/\/\S+/.exec(text) || [])[0];
   if (!url) return { begriff: text.trim() };
-  const ard = /ard(?:sounds|audiothek)\.de\/(?:sendung|show)\/([^/?#]+)\//i.exec(url);
-  if (ard) return { begriff: decodeURIComponent(ard[1]).replace(/-/g, ' ') };
+  const ard = /ard(?:sounds|audiothek)\.de\/(?:sendung|show)\/([^/?#]+)\/(?:(urn:ard:show:[0-9a-z]+))?/i.exec(url);
+  if (ard) {
+    return { begriff: decodeURIComponent(ard[1]).replace(/-/g, ' '),
+      ard: ard[2] ? 'https://api.ardaudiothek.de/programsets/' + ard[2] : '' };
+  }
   const apple = /podcasts\.apple\.com\/.*\/id(\d+)/i.exec(url);
   if (apple) return { appleId: apple[1] };
   if (/ard(sounds|audiothek)\.de/i.test(url)) return { folge: true };
@@ -3731,6 +3734,13 @@ async function suchePodcast(text) {
   if (was.folge) return neuStart('Das ist der Link einer einzelnen Folge. Bitte die Sendung öffnen und deren Link teilen - oder den Namen eintippen.');
   if (was.feed) return waehleSerie(was.feed, '');
   if (!was.appleId && !was.begriff) return;
+  // ARD-Link: genau diese Sendung bei der ARD lesen; nur wenn das nicht
+  // geht, über den Namen bei Apple suchen.
+  if (was.ard) {
+    dialogSchritt('Frage die ARD …', was.begriff);
+    const info = await serienInfo(was.ard).catch(() => null);
+    if (info && info.anzahl > 0) return zeigeAuswahl(was.ard, was.begriff, info, true);
+  }
   dialogSchritt('Suche …', was.begriff || '');
   let treffer;
   try {
@@ -3747,14 +3757,27 @@ async function suchePodcast(text) {
   treffer.forEach((t, i) => dialogKnopf(inhalt, t.collectionName, () => waehleSerie(t.feedUrl, was.begriff), i === 0));
 }
 
+async function serienInfo(feed) {
+  const info = await (await fetch(PROXY_URL + '?mode=serien&feed=' + encodeURIComponent(feed))).json();
+  if (!info.ok) throw new Error(info.error || 'Bitte das Google-Skript neu bereitstellen');
+  return info;
+}
+
 async function waehleSerie(feed, begriff) {
   dialogSchritt('Lese die Folgen …');
   let info;
   try {
-    info = await (await fetch(PROXY_URL + '?mode=serien&feed=' + encodeURIComponent(feed))).json();
-    if (!info.ok) throw new Error(info.error || 'Bitte das Google-Skript neu bereitstellen');
+    info = await serienInfo(feed);
   } catch (e) {
     return neuStart('Hat nicht geklappt: ' + e.message);
+  }
+  zeigeAuswahl(feed, begriff, info, false);
+}
+
+function zeigeAuswahl(feed, begriff, info, direkt) {
+  // Eine ARD-Sendung ohne Teilserien ist selbst die Serie: gleich die Titel.
+  if (direkt && !info.gruppen.length && info.anzahl <= 40) {
+    return waehleTeile({ feed, name: info.name, filter: '', serie: true });
   }
   const inhalt = dialogSchritt(info.name, 'Was soll in die App?');
   const gesucht = (begriff || '').toLowerCase();
