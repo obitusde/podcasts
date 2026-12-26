@@ -35,6 +35,7 @@ Jede Folge wird dreimal geladen und vollständig abgeschrieben (auf GitHub, kost
 ## Eigene Podcasts und Serien
 
 - In der App unten **+ Podcast hinzufügen**: Link (ARD Sounds, Apple Podcasts, Feed-Adresse) oder Namen eingeben. Gesucht wird im Apple-Verzeichnis.
+- Vor dem Hinzufügen einer Serie zeigt die App die Titel; angetippte Teile werden weggelassen (nur auf diesem Gerät gemerkt).
 - **Serie:** Teil 1 zuerst, Teile laufen nacheinander. **Nächster Teil** markiert den laufenden als gehört. Wird der Knopf in den letzten 3 Minuten gedrückt, merkt sich die App die Abspannlänge und überspringt sie bei den folgenden Teilen (nur auf diesem Gerät).
 - Sie stehen in der Google-Tabelle (ID beginnt mit `eigen-`), erscheinen ganz unten und lassen sich in der App mit × löschen. Andere Zeilen ändert die App nicht.
 - Sie laufen weder durch die bezahlte Analyse noch wird Werbung geschnitten.

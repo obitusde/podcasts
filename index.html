@@ -202,8 +202,8 @@
     color: var(--text); font-family: inherit; font-size: 25px; font-weight: 800; cursor: pointer;
   }
   #neu-dialog button.haupt { background: var(--accent); border-color: var(--accent); color: #101214; }
-  #neu-dialog .zahlen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
-  #neu-dialog .zahlen button { margin: 0; }
+  #neu-dialog button.teil { text-align: left; font-size: 21px; font-weight: 600; min-height: 72px; white-space: pre-wrap; }
+  #neu-dialog button.teil[aria-pressed="false"] { opacity: 0.45; border-color: var(--border); }
   .speicher-btn.fehlt {
     border-color: var(--accent);
     color: var(--accent);
@@ -1951,7 +1951,14 @@ async function loadPodcast(podcast, card) {
     card.classList.remove('loading', 'error');
     card.dataset.podcastName = podcast.name;
     data.episodes.forEach((ep) => { ep.title = cleanEpisodeTitle(ep.title); });
-    if (podcast.serie) data.episodes = serienReihenfolge(data.episodes);
+    if (podcast.serie) {
+      const ohne = new Set(ohneTeile()[podcast.id] || []);
+      data.episodes = serienReihenfolge(data.episodes.filter((e) => !ohne.has(e.guid)));
+      if (!data.episodes.length) {
+        showCardError(card, podcast, 'Keine Teile ausgewählt');
+        return;
+      }
+    }
     card.episodes = data.episodes; // neueste zuerst - bei Serien Teil 1 zuerst
 
     const allState = loadAllState();
@@ -1974,10 +1981,6 @@ async function loadPodcast(podcast, card) {
     }
     // Serie: immer der erste ungehörte Teil.
     if (podcast.serie) {
-      if (podcast.startTeil > 1) {          // beim Hinzufügen gewählt
-        data.episodes.slice(0, podcast.startTeil - 1).forEach((e) => { pState.listened[e.guid] = true; });
-        podcast.startTeil = 1;
-      }
       pState.currentIndex = Math.max(0, data.episodes.findIndex((e) => !pState.listened[e.guid]));
     }
     // Falls gespeicherter Index nicht mehr existiert (Feed kürzer geworden)
@@ -3520,9 +3523,22 @@ function merkeEigene(liste) {
   try { localStorage.setItem(EIGENE_KEY, JSON.stringify(liste)); } catch (e) {}
 }
 
+// Beim Hinzufügen abgewählte Teile (nur auf diesem Gerät): {id: [guid, …]}
+const OHNE_KEY = 'serieOhne_v1';
+
+function ohneTeile() {
+  try { return JSON.parse(localStorage.getItem(OHNE_KEY)) || {}; } catch (e) { return {}; }
+}
+
+function merkeOhne(id, guids) {
+  const alle = ohneTeile();
+  if (guids) alle[id] = guids; else delete alle[id];
+  try { localStorage.setItem(OHNE_KEY, JSON.stringify(alle)); } catch (e) {}
+}
+
 function alsPodcast(p) {
   return { id: p.id, name: p.name, feed: p.feed, titleContains: p.titleContains || '',
-    serie: !!p.serie, eigen: true, startTeil: p.startTeil };
+    serie: !!p.serie, eigen: true };
 }
 
 function skriptSenden(daten) {
@@ -3589,6 +3605,7 @@ async function loeschePodcast(card) {
     return;
   }
   merkeEigene(eigeneGemerkt().filter((p) => p.id !== podcast.id));
+  merkeOhne(podcast.id, null);
   const alles = loadAllState();
   delete alles[podcast.name];
   saveAllState(alles);
@@ -3744,33 +3761,55 @@ async function waehleSerie(feed, begriff) {
   const passt = (g) => !!gesucht && (gesucht.includes(g.name.toLowerCase()) || g.name.toLowerCase().includes(gesucht));
   info.gruppen.slice().sort((a, b) => passt(b) - passt(a)).forEach((g) => {
     dialogKnopf(inhalt, 'Serie „' + g.name + '“ (' + g.anzahl + ' Teile)',
-      () => waehleStart({ feed, name: g.name, filter: g.filter, serie: true }), passt(g));
+      () => waehleTeile({ feed, name: g.name, filter: g.filter, serie: true }), passt(g));
   });
   if (info.anzahl <= 40) {
     dialogKnopf(inhalt, 'Alles als Serie, ab Teil 1 (' + info.anzahl + ')',
-      () => waehleStart({ feed, name: info.name, filter: '', serie: true }));
+      () => waehleTeile({ feed, name: info.name, filter: '', serie: true }));
   }
   dialogKnopf(inhalt, 'Ganzer Podcast, neueste zuerst',
-    () => speichereNeu({ feed, name: info.name, filter: '', serie: false }, 1));
+    () => speichereNeu({ feed, name: info.name, filter: '', serie: false }, []));
 }
 
-// Bei welchem Teil soll es losgehen? Frühere gelten als gehört.
-async function waehleStart(neu) {
+// Teile vor dem Hinzufügen zeigen: alles angehakt, ein Tipp nimmt einen raus.
+async function waehleTeile(neu) {
   dialogSchritt('Lese die Teile …');
   let teile = [];
   try {
-    const data = await (await fetch(feedUrl({ feed: neu.feed, titleContains: neu.filter }) + '&serie=1')).json();
+    const data = await (await fetch(feedUrl({ feed: neu.feed, titleContains: neu.filter, serie: true }))).json();
+    if (data.error) throw new Error(data.error);
     teile = serienReihenfolge(data.episodes || []);
-  } catch (e) {}
-  if (teile.length < 2 || teile.length > 40) return speichereNeu(neu, 1);
-  const inhalt = dialogSchritt(neu.name, 'Bei welchem Teil soll es losgehen?');
-  const zahlen = document.createElement('div');
-  zahlen.className = 'zahlen';
-  teile.forEach((t, i) => dialogKnopf(zahlen, String(i + 1), () => speichereNeu(neu, i + 1), i === 0));
-  inhalt.appendChild(zahlen);
+  } catch (e) {
+    return neuStart('Die Teile sind nicht lesbar: ' + e.message);
+  }
+  if (!teile.length) return neuStart('Keine Teile gefunden.');
+  const inhalt = dialogSchritt(neu.name, 'Zum Weglassen antippen.');
+  const raus = new Set();
+  const fertig = () => {
+    if (raus.size === teile.length) return alert('Mindestens ein Teil muss bleiben.');
+    speichereNeu(neu, Array.from(raus));
+  };
+  teile.forEach((t, i) => {
+    const zeile = document.createElement('button');
+    zeile.type = 'button';
+    zeile.className = 'teil';
+    const zeige = () => {
+      const an = !raus.has(t.guid);
+      const dauer = formatDuration(t.duration);
+      zeile.textContent = `${an ? '☑' : '☐'} ${i + 1}  ${cleanEpisodeTitle(t.title)}` + (dauer ? `  ·  ${dauer}` : '');
+      zeile.setAttribute('aria-pressed', String(an));
+    };
+    zeile.addEventListener('click', () => {
+      if (!raus.delete(t.guid)) raus.add(t.guid);
+      zeige();
+    });
+    zeige();
+    inhalt.appendChild(zeile);
+  });
+  dialogKnopf(inhalt, 'Hinzufügen', fertig, true);
 }
 
-async function speichereNeu(neu, startTeil) {
+async function speichereNeu(neu, weggelassen) {
   dialogSchritt('Speichere …', neu.name);
   let antwort;
   try {
@@ -3781,7 +3820,8 @@ async function speichereNeu(neu, startTeil) {
   }
   neuDialog.hidden = true;
   merkeEigene(eigeneGemerkt().concat(antwort.podcast));
-  const podcast = alsPodcast(Object.assign({ startTeil }, antwort.podcast));
+  if (weggelassen.length) merkeOhne(antwort.podcast.id, weggelassen);
+  const podcast = alsPodcast(antwort.podcast);
   PODCASTS.push(podcast);
   const card = neueKarte(podcast);
   loadPodcast(podcast, card);
