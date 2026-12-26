@@ -1,0 +1,35 @@
+# Vorübergehend: prüfen, ob sich die Folgen von "Dark Matters" auslesen lassen.
+name: Serie-Test
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          import xml.etree.ElementTree as ET
+          I = '{http://www.itunes.com/dtds/podcast-1.0.dtd}'
+          def lies(u):
+              return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read()
+          try:
+              for r in json.loads(lies('https://itunes.apple.com/search?term=dark+matters+geheimdienste&entity=podcast&country=de'))['results'][:4]:
+                  print('APPLE', r.get('collectionName'), r.get('feedUrl'), r.get('trackCount'))
+                  if 'geheimdienste' in r.get('collectionName', '').lower():
+                      alle = ET.fromstring(lies(r['feedUrl'])).find('channel').findall('item')
+                      print('FEED-ANZAHL', len(alle))
+                      for n, x in enumerate(alle):
+                          t = x.findtext('title') or ''
+                          if n < 15 or '9/11' in t or 'Staatsgeheimnis' in t:
+                              print('FEED', (x.findtext('pubDate') or '')[:16], x.findtext(I + 'season'), x.findtext(I + 'duration'), t)
+          except Exception as e:
+              print('APPLE-FEHLER', e)
+          try:
+              d = json.loads(lies('https://api.ardaudiothek.de/programsets/urn:ard:show:870aeeecdf31b1b9'))['data']['programSet']
+              print('ARD', d.get('title'), len(d['items']['nodes']))
+              for n in d['items']['nodes'][:25]:
+                  print('ARD', (n.get('publishDate') or '')[:10], n.get('duration'), n.get('title'))
+          except Exception as e:
+              print('ARD-FEHLER', e)
+          PY
