@@ -3830,8 +3830,20 @@ async function speichereNeu(neu, weggelassen) {
 
 document.getElementById('neu').addEventListener('click', () => neuStart());
 
+// Aus einer anderen App "geteilt" (siehe share_target in manifest.json):
+// Titel, Text und Adresse kommen als Parameter an.
+function geteilterText() {
+  const p = new URLSearchParams(location.search);
+  const teile = [p.get('url'), p.get('text'), p.get('title')].filter(Boolean);
+  if (!teile.length) return '';
+  history.replaceState(null, '', location.pathname);   // beim Neuladen nicht noch einmal
+  return teile.find((t) => /https?:\/\//.test(t)) || teile[0];
+}
+
 /* Init */
 async function init() {
+  const geteilt = geteilterText();
+  if (geteilt) suchePodcast(geteilt);
   const speicherKnopf = document.getElementById('speicher');
   if (!speicherAdresse()) {
     speicherKnopf.classList.add('fehlt');
@@ -3863,7 +3875,7 @@ async function init() {
   zeigeSammlung();
   gleicheEigeneAb();
   setzeAnalyseFort();
-  fragenWennOffen('start');
+  if (!geteilt) fragenWennOffen('start');
 }
 
 init();

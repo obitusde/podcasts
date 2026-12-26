@@ -1,4 +1,4 @@
-const CACHE_NAME = 'podcast-app-shell-v2';
+const CACHE_NAME = 'podcast-app-shell-v3';
 const IMAGE_CACHE_NAME = 'podcast-app-images-v1';
 const IMAGE_CACHE_MAX_ENTRIES = 150; // grosszügig für mehrere Podcasts x Episoden-Historie
 const APP_SHELL = [
