@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:20:28.245Z",
+  "updatedAt": "2026-12-28T05:19:56.340Z",
   "podcasts": [
     {
       "id": "heutemorgen",
@@ -198,6 +198,42 @@
       "adMarker": null,
       "episodes": 1,
       "sammlung": true
+    },
+    {
+      "id": "eigen-s-my4jbe58",
+      "name": "Staatsgeheimnis 9/11",
+      "feed": "https://www.swr3.de/~podcast/podcasts/dark-matters-geheimnisse-der-geheimdienste-102.xml",
+      "type": null,
+      "titleContains": "Staatsgeheimnis 9/11:",
+      "titleExcludes": null,
+      "minDurationSeconds": null,
+      "werbung": false,
+      "sprungmarken": false,
+      "startSeconds": 0,
+      "endSeconds": null,
+      "structure": null,
+      "endMarker": null,
+      "adMarker": null,
+      "episodes": 1,
+      "sammlung": false
+    },
+    {
+      "id": "eigen-s-my4k5dp0",
+      "name": "4 Tage Angst",
+      "feed": "https://api.ardaudiothek.de/programsets/urn:ard:show:7e1a1c2d41062455",
+      "type": null,
+      "titleContains": null,
+      "titleExcludes": null,
+      "minDurationSeconds": null,
+      "werbung": false,
+      "sprungmarken": false,
+      "startSeconds": 0,
+      "endSeconds": null,
+      "structure": null,
+      "endMarker": null,
+      "adMarker": null,
+      "episodes": 1,
+      "sammlung": false
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T08:14:05.249976Z",
+  "updatedAt": "2026-12-28T05:22:16.155307Z",
   "episodes": {
     "0ad529a7-22b2-3a7f-b7a2-8fdda99f20ea": {
       "podcastId": "echo-der-zeit",
@@ -2696,37 +2696,7 @@
       "title": "Robotik-Start-Ups müssen 2027 liefern / KI-Boom ja, aber wo bleibt der Gewinn?",
       "pubDate": "Wed, 23 Dec 2026 05:12:11 +0000",
       "audioUrl": "https://audio.podigee-cdn.net/2668392-m-a79eaa41c9211b9aed0855b998a5ee1f.mp3?source=feed",
-      "clean": {
-        "url": "r2:h/206f18087dd6.mp3",
-        "file": "206f18087dd6.mp3",
-        "durationSeconds": 476,
-        "chapters": [
-          {
-            "start": 0,
-            "title": "Übersicht"
-          },
-          {
-            "start": 35.13,
-            "title": "Roboter"
-          },
-          {
-            "start": 156.03,
-            "title": "Künstliche Intelligenz Die rosarote Brille haben viele Anleger …"
-          },
-          {
-            "start": 249.02,
-            "title": "Krisen"
-          },
-          {
-            "start": 333.98,
-            "title": "Ukraine -Krieg"
-          },
-          {
-            "start": 386.18,
-            "title": "Zum Schluss: Weihnachtsverkehr"
-          }
-        ]
-      },
+      "clean": null,
       "feedDurationSeconds": 476,
       "adRanges": [],
       "chapters": [
@@ -2758,6 +2728,75 @@
       "durationSeconds": 476,
       "model": "gong",
       "detectedAt": "2026-12-23T08:14:05.249976Z"
+    },
+    "9cb69076e6166337ef5471c1bb285aa6": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Mehr Produktion, weniger Jobs / Trump droht, Kuba trotzt",
+      "pubDate": "Mon, 28 Dec 2026 05:09:28 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2668404-m-59bc59191a63cfd803d7d3874b4d9a17.mp3?source=feed",
+      "clean": {
+        "url": "r2:h/84f9ea1d53a3.mp3",
+        "file": "84f9ea1d53a3.mp3",
+        "durationSeconds": 532,
+        "chapters": [
+          {
+            "start": 0,
+            "title": "Übersicht"
+          },
+          {
+            "start": 36.93,
+            "title": "Optimismus"
+          },
+          {
+            "start": 160.1,
+            "title": "Kuba"
+          },
+          {
+            "start": 251.55,
+            "title": "KI"
+          },
+          {
+            "start": 359.9,
+            "title": "Klimawandel"
+          },
+          {
+            "start": 449.7,
+            "title": "Zum Schluss: Champagner"
+          }
+        ]
+      },
+      "feedDurationSeconds": 531,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Übersicht"
+        },
+        {
+          "start": 36.93,
+          "title": "Optimismus"
+        },
+        {
+          "start": 160.1,
+          "title": "Kuba"
+        },
+        {
+          "start": 251.55,
+          "title": "KI"
+        },
+        {
+          "start": 359.9,
+          "title": "Klimawandel"
+        },
+        {
+          "start": 449.7,
+          "title": "Zum Schluss: Champagner"
+        }
+      ],
+      "durationSeconds": 532,
+      "model": "gong",
+      "detectedAt": "2026-12-28T05:22:16.155307Z"
     }
   }
 }
