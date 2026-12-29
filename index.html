@@ -3700,19 +3700,43 @@ function neuStart(meldung) {
   feld.addEventListener('keydown', (e) => { if (e.key === 'Enter') suchePodcast(feld.value); });
 }
 
-// Aus einem Link den Suchbegriff bzw. die Feed-Adresse gewinnen.
+// Aus dem eingefügten oder geteilten Text den Suchbegriff bzw. die Adresse
+// gewinnen. Geteilte Beschreibungen enthalten oft mehrere Links (Mediathek,
+// Empfehlungen) - es zählt der ARD- oder Apple-Link, nicht der erste.
 function deuteEingabe(text) {
-  const url = (/https?:\/\/\S+/.exec(text) || [])[0];
-  if (!url) return { begriff: text.trim() };
-  const ard = /ard(?:sounds|audiothek)\.de\/(?:sendung|show)\/([^/?#]+)\/(?:(urn:ard:show:[0-9a-z]+))?/i.exec(url);
-  if (ard) {
-    return { begriff: decodeURIComponent(ard[1]).replace(/-/g, ' '),
-      ard: ard[2] ? 'https://api.ardaudiothek.de/programsets/' + ard[2] : '' };
+  const urls = text.match(/https?:\/\/[^\s"<>]+/g) || [];
+  // "REIHE (1/5) – Folgentitel": der Teil davor ist der Name der Serie.
+  const reihe = (/^\s*(.{3,80}?)\s*\(\d+\s*\/\s*\d+\)/.exec(text) || [])[1] || '';
+  for (const url of urls) {
+    const ard = /ard(?:sounds|audiothek)\.de\/(?:sendung|show)\/([^/?#]+)\/(?:(urn:ard:show:[0-9a-z]+))?/i.exec(url);
+    if (ard) {
+      return { begriff: decodeURIComponent(ard[1]).replace(/-/g, ' '),
+        ard: ard[2] ? ardAdresse(ard[2]) : '' };
+    }
   }
-  const apple = /podcasts\.apple\.com\/.*\/id(\d+)/i.exec(url);
-  if (apple) return { appleId: apple[1] };
-  if (/ard(sounds|audiothek)\.de/i.test(url)) return { folge: true };
-  return { feed: url };
+  for (const url of urls) {
+    const folge = /ard(?:sounds|audiothek)\.de\/\S*?(urn:ard:episode:[0-9a-z]+)/i.exec(url);
+    if (folge) return { episode: folge[1], begriff: reihe };
+    const apple = /podcasts\.apple\.com\/.*\/id(\d+)/i.exec(url);
+    if (apple) return { appleId: apple[1] };
+  }
+  if (!urls.length) return { begriff: reihe || text.trim() };
+  const feed = urls.length === 1 && !/ard(sounds|audiothek)\.de|\/\/1\.ard\.de/i.test(urls[0])
+    ? urls[0] : urls.find((u) => /feed|rss|\.xml|\.podcast/i.test(u));
+  if (feed) return { feed };
+  return reihe ? { begriff: reihe } : { folge: true };
+}
+
+function ardAdresse(sendung) {
+  return 'https://api.ardaudiothek.de/programsets/' + sendung;
+}
+
+// Zu welcher Sendung gehört eine Folge? Die ARD nennt sie in ihrer Antwort.
+async function sendungZurFolge(episode) {
+  const res = await fetch('https://api.ardaudiothek.de/items/' + episode);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const treffer = /urn:ard:show:[0-9a-z]+/i.exec(await res.text());
+  return treffer ? ardAdresse(treffer[0]) : '';
 }
 
 // Apples Podcast-Verzeichnis, als JSONP (geht ohne Freigabe-Kopfzeilen).
@@ -3731,9 +3755,14 @@ function appleSuche(adresse) {
 
 async function suchePodcast(text) {
   const was = deuteEingabe(text || '');
+  if (was.episode) {
+    dialogSchritt('Frage die ARD …', was.begriff);
+    was.ard = await sendungZurFolge(was.episode).catch(() => '');
+    if (!was.ard && !was.begriff) was.folge = true;
+  }
   if (was.folge) return neuStart('Das ist der Link einer einzelnen Folge. Bitte die Sendung öffnen und deren Link teilen - oder den Namen eintippen.');
   if (was.feed) return waehleSerie(was.feed, '');
-  if (!was.appleId && !was.begriff) return;
+  if (!was.appleId && !was.begriff && !was.ard) return;
   // ARD-Link: genau diese Sendung bei der ARD lesen; nur wenn das nicht
   // geht, über den Namen bei Apple suchen.
   if (was.ard) {
@@ -3776,7 +3805,9 @@ async function waehleSerie(feed, begriff) {
 
 function zeigeAuswahl(feed, begriff, info, direkt) {
   // Eine ARD-Sendung ohne Teilserien ist selbst die Serie: gleich die Titel.
-  if (direkt && !info.gruppen.length && info.anzahl <= 40) {
+  const eineSerie = !info.gruppen.length ||
+    (info.gruppen.length === 1 && info.gruppen[0].anzahl === info.anzahl);
+  if (direkt && eineSerie && info.anzahl <= 40) {
     return waehleTeile({ feed, name: info.name, filter: '', serie: true });
   }
   const inhalt = dialogSchritt(info.name, 'Was soll in die App?');
