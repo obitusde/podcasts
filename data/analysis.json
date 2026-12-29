@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T05:22:16.155307Z",
+  "updatedAt": "2026-12-29T06:12:38.176077Z",
   "episodes": {
     "0ad529a7-22b2-3a7f-b7a2-8fdda99f20ea": {
       "podcastId": "echo-der-zeit",
@@ -2735,37 +2735,7 @@
       "title": "Mehr Produktion, weniger Jobs / Trump droht, Kuba trotzt",
       "pubDate": "Mon, 28 Dec 2026 05:09:28 +0000",
       "audioUrl": "https://audio.podigee-cdn.net/2668404-m-59bc59191a63cfd803d7d3874b4d9a17.mp3?source=feed",
-      "clean": {
-        "url": "r2:h/84f9ea1d53a3.mp3",
-        "file": "84f9ea1d53a3.mp3",
-        "durationSeconds": 532,
-        "chapters": [
-          {
-            "start": 0,
-            "title": "Übersicht"
-          },
-          {
-            "start": 36.93,
-            "title": "Optimismus"
-          },
-          {
-            "start": 160.1,
-            "title": "Kuba"
-          },
-          {
-            "start": 251.55,
-            "title": "KI"
-          },
-          {
-            "start": 359.9,
-            "title": "Klimawandel"
-          },
-          {
-            "start": 449.7,
-            "title": "Zum Schluss: Champagner"
-          }
-        ]
-      },
+      "clean": null,
       "feedDurationSeconds": 531,
       "adRanges": [],
       "chapters": [
@@ -2797,6 +2767,91 @@
       "durationSeconds": 532,
       "model": "gong",
       "detectedAt": "2026-12-28T05:22:16.155307Z"
+    },
+    "824c0e5ddde7fd6a640d3b1b947c86ea": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Droht Kuba der nächste Angriff? / Kuba: Ein Freibrief für Moskau und Peking?",
+      "pubDate": "Tue, 29 Dec 2026 05:21:06 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2668405-m-42248892f1525c4d4fd130ac7afc3751.mp3?source=feed",
+      "clean": {
+        "url": "r2:h/a96fc344b0c5.mp3",
+        "file": "a96fc344b0c5.mp3",
+        "durationSeconds": 554,
+        "chapters": [
+          {
+            "start": 0,
+            "title": "Übersicht"
+          },
+          {
+            "start": 35.04,
+            "title": "Kuba"
+          },
+          {
+            "start": 150.94,
+            "title": "Datendiebstahl"
+          },
+          {
+            "start": 227.49,
+            "title": "Europas Konzerne"
+          },
+          {
+            "start": 313.76,
+            "title": "Zinsen"
+          },
+          {
+            "start": 400.9,
+            "title": "Reisechaos"
+          },
+          {
+            "start": 486.62,
+            "title": "Saugroboter"
+          },
+          {
+            "start": 519.87,
+            "title": "Zum Schluss: PS"
+          }
+        ]
+      },
+      "feedDurationSeconds": 554,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Übersicht"
+        },
+        {
+          "start": 35.04,
+          "title": "Kuba"
+        },
+        {
+          "start": 150.94,
+          "title": "Datendiebstahl"
+        },
+        {
+          "start": 227.49,
+          "title": "Europas Konzerne"
+        },
+        {
+          "start": 313.76,
+          "title": "Zinsen"
+        },
+        {
+          "start": 400.9,
+          "title": "Reisechaos"
+        },
+        {
+          "start": 486.62,
+          "title": "Saugroboter"
+        },
+        {
+          "start": 519.87,
+          "title": "Zum Schluss: PS"
+        }
+      ],
+      "durationSeconds": 554,
+      "model": "gong",
+      "detectedAt": "2026-12-29T06:12:38.176077Z"
     }
   }
 }
