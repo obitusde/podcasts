@@ -3731,8 +3731,17 @@ function ardAdresse(sendung) {
   return 'https://api.ardaudiothek.de/programsets/' + sendung;
 }
 
-// Zu welcher Sendung gehört eine Folge? Die ARD nennt sie in ihrer Antwort,
-// samt Folgentitel ("REIHE (1/5) – ..." verrät die Serie darin).
+// Woran man im Folgentitel die Reihe erkennt: "REIHE (1/5) …",
+// "REIHE - Folgentitel", "Reihe: …" oder "Reihe | …".
+function reiheAusTitel(titel) {
+  const zahl = /^\s*(.{3,80}?)\s*\(\d+\s*\/\s*\d+\)/.exec(titel);
+  if (zahl) return { name: zahl[1], filter: zahl[1] + ' (' };
+  const anfang = /^\s*(.{3,60}?)(?:\s+[-–—|]\s+|:\s+)/.exec(titel);
+  // Ohne Trennzeichen im Filter: andere Teile heißen oft "REIHE (2/3) - …".
+  return anfang ? { name: anfang[1], filter: anfang[1] } : null;
+}
+
+// Zu welcher Sendung gehört eine Folge? Die ARD nennt sie in ihrer Antwort.
 async function folgeBeiArd(episode) {
   const res = await fetch('https://api.ardaudiothek.de/items/' + episode);
   if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -3740,7 +3749,7 @@ async function folgeBeiArd(episode) {
   const sendung = (item.programSet || {}).coreId || '';
   return {
     ard: /^urn:ard:show:[0-9a-z]+$/i.test(sendung) ? ardAdresse(sendung) : '',
-    reihe: (/^\s*(.{3,80}?)\s*\(\d+\s*\/\s*\d+\)/.exec(item.title || '') || [])[1] || ''
+    reihe: reiheAusTitel(item.title || '')
   };
 }
 
@@ -3765,7 +3774,7 @@ async function suchePodcast(text) {
     const folge = await folgeBeiArd(was.episode).catch(() => ({}));
     // Teil einer Reihe: genau diese Reihe, auch aus einer Sammelsendung.
     if (folge.ard && folge.reihe) {
-      return waehleTeile({ feed: folge.ard, name: folge.reihe, filter: folge.reihe + ' (', serie: true });
+      return waehleTeile({ feed: folge.ard, name: folge.reihe.name, filter: folge.reihe.filter, serie: true });
     }
     was.ard = folge.ard || '';
     if (!was.ard && !was.begriff) was.folge = true;
