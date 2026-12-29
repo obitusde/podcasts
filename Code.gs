@@ -1,7 +1,9 @@
 /**
  * Podcast RSS Proxy
- * Version: v3.3 (26.12.2026)
+ * Version: v3.4 (29.12.2026)
  * ------------------
+ * v3.4: Grosse ARD-Sendungen ganz lesen (seitenweise) - Serien darin, die
+ *       weiter hinten stehen, werden gefunden.
  * v3.3: ARD-Sendungen direkt bei der ARD Audiothek lesen.
  * v3.2: Podcasts und Serien aus der App hinzufügen und löschen (stehen in
  *       der Tabelle). Einmal "tabelleTesten" ausführen (Schreibzugriff
@@ -43,7 +45,7 @@ var DLF_AUDIO_MAX_DURATION_SECONDS = 300; // alles über 5 Min. wird verworfen
 var DLF_AUDIO_PROP_KEY = 'dlfAudioEpisodes_v1';
 
 // --- Sammlung: KI sortiert dasselbe Thema aus (nur nach "Ja" in der App) ---
-var CODE_VERSION = 'v3.3 (26.12.2026)';
+var CODE_VERSION = 'v3.4 (29.12.2026)';
 var SAMMLUNG_KI_MODEL = 'google/gemini-3.7-flash';
 var SAMMLUNG_KI_MAX_BEITRAEGE = 120;   // mehr schickt die App an einem Tag nicht
 var SAMMLUNG_KI_MAX_PRO_TAG = 30;      // Schutz: die Web-App ist öffentlich, mehr Aufrufe pro Tag werden abgelehnt
@@ -877,6 +879,7 @@ function starteWerbefrei() {
 var TABELLE_ID = '1V4xwa3wT8RdRpKyI88jVOPGFYwKwTN0luh8kEAy8Qv0';
 var EIGENE_MAX = 30;           // die Web-App ist öffentlich: Obergrenze
 var SERIE_MAX_TEILE = 200;
+var ARD_MAX_FOLGEN = 1000;
 
 /** Einmal von Hand ausführen, damit Google den Zugriff auf die Tabelle erlaubt. */
 function tabelleTesten() {
@@ -997,20 +1000,30 @@ function handlePodcastWeg(body) {
 function serienAusTiteln(titel) {
   var gruppen = {};
   var reihenfolge = [];
-  titel.forEach(function (t) {
-    if (!t || /\btrailer\b/i.test(t)) return;
-    var m = /^(.{3,60}?)\s*([:|])\s/.exec(t);
-    if (!m) return;
-    var filter = t.substring(0, t.indexOf(m[2], m[1].length) + 1);
+  var zaehle = function (filter, name) {
     if (!gruppen[filter]) {
-      gruppen[filter] = { filter: filter, name: m[1], anzahl: 0 };
+      gruppen[filter] = { filter: filter, name: name, anzahl: 0 };
       reihenfolge.push(filter);
     }
     gruppen[filter].anzahl++;
+  };
+  titel.forEach(function (t) {
+    if (!t || /\btrailer\b/i.test(t)) return;
+    // "REIHE (1/5) - Folgentitel"
+    var n = /^(.{3,80}?)\s*\(\d+\s*\/\s*\d+\)/.exec(t);
+    if (n) zaehle(n[1] + ' (', n[1]);
+    // "Reihe: Folgentitel" oder "Reihe | Folgentitel"
+    var m = /^(.{3,60}?)\s*([:|])\s/.exec(t);
+    if (m) zaehle(t.substring(0, t.indexOf(m[2], m[1].length) + 1), m[1]);
   });
-  return reihenfolge.map(function (f) { return gruppen[f]; })
-    .filter(function (g) { return g.anzahl >= 2; })
-    .slice(0, 12);
+  var alle = reihenfolge.map(function (f) { return gruppen[f]; })
+    .filter(function (g) { return g.anzahl >= 2; });
+  // "RIEFENSTAHL:" und "RIEFENSTAHL: ... (" meinen dieselben Folgen: nur die genauere.
+  return alle.filter(function (g) {
+    return !alle.some(function (h) {
+      return h !== g && /\($/.test(h.filter) && h.anzahl === g.anzahl && h.filter.indexOf(g.filter) === 0;
+    });
+  }).slice(0, 12);
 }
 
 // --- ARD-Sendungen ohne Umweg ----------------------------------------------
@@ -1022,16 +1035,25 @@ function istArdSendung(url) {
 
 /** {name, folgen: [...]} - neueste zuerst. */
 function ardLesen(url) {
-  var res = UrlFetchApp.fetch(url + '?limit=200', { muteHttpExceptions: true, followRedirects: true });
-  if (res.getResponseCode() >= 400) res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
-  if (res.getResponseCode() >= 400) throw new Error('ARD antwortet mit HTTP ' + res.getResponseCode());
-  var sendung = (JSON.parse(res.getContentText()).data || {}).programSet;
-  if (!sendung) throw new Error('Sendung bei der ARD nicht gefunden');
+  // Sammelsendungen haben Hunderte Folgen: seitenweise alles lesen.
+  var sendung = null;
+  var knoten = [];
+  for (var ab = 0; ab < ARD_MAX_FOLGEN; ab += 200) {
+    var res = UrlFetchApp.fetch(url + '?offset=' + ab + '&limit=200', { muteHttpExceptions: true, followRedirects: true });
+    if (res.getResponseCode() >= 400) throw new Error('ARD antwortet mit HTTP ' + res.getResponseCode());
+    var seite = (JSON.parse(res.getContentText()).data || {}).programSet;
+    if (!seite) throw new Error('Sendung bei der ARD nicht gefunden');
+    sendung = sendung || seite;
+    var neue = (seite.items || {}).nodes || [];
+    knoten = knoten.concat(neue);
+    if (neue.length < 200) break;
+  }
   var bild = function (x) {
     var u = x && x.image && (x.image.url1X1 || x.image.url) || '';
     return u.replace('{width}', '448');
   };
-  var folgen = ((sendung.items || {}).nodes || []).map(function (n) {
+  var gesehen = {};
+  var folgen = knoten.map(function (n) {
     var ton = (n.audios || [])[0] || {};
     return {
       guid: String(n.id || ton.url || ''),
@@ -1042,12 +1064,21 @@ function ardLesen(url) {
       duration: n.duration ? String(n.duration) : null,
       description: ''
     };
-  }).filter(function (f) { return f.audioUrl; });
+  }).filter(function (f) {
+    if (!f.audioUrl || gesehen[f.guid]) return false;
+    gesehen[f.guid] = true;
+    return true;
+  });
   folgen.sort(function (a, b) { return (Date.parse(b.pubDate) || 0) - (Date.parse(a.pubDate) || 0); });
   return { name: sendung.title || 'ARD', folgen: folgen };
 }
 
 function handleArdSendung(url, titleContains, serie) {
+  var cache = CacheService.getScriptCache();
+  var schluessel = 'ard_' + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, url + '|' + titleContains + '|' + serie));
+  var gemerkt = cache.get(schluessel);
+  if (gemerkt) return jsonResponse(JSON.parse(gemerkt), true);
   try {
     var ard = ardLesen(url);
     var folgen = ard.folgen.filter(function (f) {
@@ -1055,7 +1086,9 @@ function handleArdSendung(url, titleContains, serie) {
       return !(serie && /\btrailer\b/i.test(f.title));
     }).slice(0, serie ? SERIE_MAX_TEILE : MAX_EPISODES);
     if (!folgen.length) return jsonResponse({ error: 'Keine Episode mit Audio-Datei gefunden' });
-    return jsonResponse({ podcastTitle: ard.name, episodes: folgen });
+    var ergebnis = { podcastTitle: ard.name, episodes: folgen };
+    try { cache.put(schluessel, JSON.stringify(ergebnis), CACHE_SECONDS); } catch (e) {}
+    return jsonResponse(ergebnis);
   } catch (err) {
     return jsonResponse({ error: String(err.message || err) });
   }

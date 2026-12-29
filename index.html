@@ -3731,12 +3731,17 @@ function ardAdresse(sendung) {
   return 'https://api.ardaudiothek.de/programsets/' + sendung;
 }
 
-// Zu welcher Sendung gehört eine Folge? Die ARD nennt sie in ihrer Antwort.
-async function sendungZurFolge(episode) {
+// Zu welcher Sendung gehört eine Folge? Die ARD nennt sie in ihrer Antwort,
+// samt Folgentitel ("REIHE (1/5) – ..." verrät die Serie darin).
+async function folgeBeiArd(episode) {
   const res = await fetch('https://api.ardaudiothek.de/items/' + episode);
   if (!res.ok) throw new Error('HTTP ' + res.status);
-  const treffer = /urn:ard:show:[0-9a-z]+/i.exec(await res.text());
-  return treffer ? ardAdresse(treffer[0]) : '';
+  const item = ((await res.json()).data || {}).item || {};
+  const sendung = (item.programSet || {}).coreId || '';
+  return {
+    ard: /^urn:ard:show:[0-9a-z]+$/i.test(sendung) ? ardAdresse(sendung) : '',
+    reihe: (/^\s*(.{3,80}?)\s*\(\d+\s*\/\s*\d+\)/.exec(item.title || '') || [])[1] || ''
+  };
 }
 
 // Apples Podcast-Verzeichnis, als JSONP (geht ohne Freigabe-Kopfzeilen).
@@ -3757,7 +3762,12 @@ async function suchePodcast(text) {
   const was = deuteEingabe(text || '');
   if (was.episode) {
     dialogSchritt('Frage die ARD …', was.begriff);
-    was.ard = await sendungZurFolge(was.episode).catch(() => '');
+    const folge = await folgeBeiArd(was.episode).catch(() => ({}));
+    // Teil einer Reihe: genau diese Reihe, auch aus einer Sammelsendung.
+    if (folge.ard && folge.reihe) {
+      return waehleTeile({ feed: folge.ard, name: folge.reihe, filter: folge.reihe + ' (', serie: true });
+    }
+    was.ard = folge.ard || '';
     if (!was.ard && !was.begriff) was.folge = true;
   }
   if (was.folge) return neuStart('Das ist der Link einer einzelnen Folge. Bitte die Sendung öffnen und deren Link teilen - oder den Namen eintippen.');
