@@ -3735,10 +3735,12 @@ function ardAdresse(sendung) {
 // "REIHE - Folgentitel", "Reihe: …" oder "Reihe | …".
 function reiheAusTitel(titel) {
   const zahl = /^\s*(.{3,80}?)\s*\(\d+\s*\/\s*\d+\)/.exec(titel);
-  if (zahl) return { name: zahl[1], filter: zahl[1] + ' (' };
-  const anfang = /^\s*(.{3,60}?)(?:\s+[-–—|]\s+|:\s+)/.exec(titel);
   // Ohne Trennzeichen im Filter: andere Teile heißen oft "REIHE (2/3) - …".
-  return anfang ? { name: anfang[1], filter: anfang[1] } : null;
+  const t = /^\s*(.{3,60}?)(?:\s+[-–—|]\s+|:\s+)/.exec(titel);
+  const anfang = t ? { name: t[1], filter: t[1] } : null;
+  if (!zahl) return anfang;
+  // "Reihe: Teiltitel (1/5)": findet der lange Name nur einen Teil, gilt der Anfang.
+  return { name: zahl[1], filter: zahl[1] + ' (', ersatz: anfang };
 }
 
 // Zu welcher Sendung gehört eine Folge? Die ARD nennt sie in ihrer Antwort.
@@ -3774,7 +3776,7 @@ async function suchePodcast(text) {
     const folge = await folgeBeiArd(was.episode).catch(() => ({}));
     // Teil einer Reihe: genau diese Reihe, auch aus einer Sammelsendung.
     if (folge.ard && folge.reihe) {
-      return waehleTeile({ feed: folge.ard, name: folge.reihe.name, filter: folge.reihe.filter, serie: true });
+      return waehleTeile(Object.assign({ feed: folge.ard, serie: true }, folge.reihe));
     }
     was.ard = folge.ard || '';
     if (!was.ard && !was.begriff) was.folge = true;
@@ -3853,7 +3855,10 @@ async function waehleTeile(neu) {
     if (data.error) throw new Error(data.error);
     teile = serienReihenfolge(data.episodes || []);
   } catch (e) {
-    return neuStart('Die Teile sind nicht lesbar: ' + e.message);
+    if (!neu.ersatz) return neuStart('Die Teile sind nicht lesbar: ' + e.message);
+  }
+  if (teile.length < 2 && neu.ersatz) {
+    return waehleTeile({ feed: neu.feed, serie: true, name: neu.ersatz.name, filter: neu.ersatz.filter });
   }
   if (!teile.length) return neuStart('Keine Teile gefunden.');
   const inhalt = dialogSchritt(neu.name, 'Zum Weglassen antippen.');
