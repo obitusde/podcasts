@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T06:10:32.027Z",
+  "updatedAt": "2026-12-30T05:20:00.391Z",
   "podcasts": [
     {
       "id": "heutemorgen",
@@ -223,6 +223,24 @@
       "feed": "https://api.ardaudiothek.de/programsets/urn:ard:show:7e1a1c2d41062455",
       "type": null,
       "titleContains": null,
+      "titleExcludes": null,
+      "minDurationSeconds": null,
+      "werbung": false,
+      "sprungmarken": false,
+      "startSeconds": 0,
+      "endSeconds": null,
+      "structure": null,
+      "endMarker": null,
+      "adMarker": null,
+      "episodes": 1,
+      "sammlung": false
+    },
+    {
+      "id": "eigen-s-my97n4vy",
+      "name": "RIEFENSTAHL: INFLUENCERIN DES BÖSEN",
+      "feed": "https://api.ardaudiothek.de/programsets/urn:ard:show:fdb83c5530d71150",
+      "type": null,
+      "titleContains": "RIEFENSTAHL: INFLUENCERIN DES BÖSEN (",
       "titleExcludes": null,
       "minDurationSeconds": null,
       "werbung": false,

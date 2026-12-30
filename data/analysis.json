@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T06:12:38.176077Z",
+  "updatedAt": "2026-12-30T05:22:02.985448Z",
   "episodes": {
     "0ad529a7-22b2-3a7f-b7a2-8fdda99f20ea": {
       "podcastId": "echo-der-zeit",
@@ -2774,45 +2774,7 @@
       "title": "Droht Kuba der nächste Angriff? / Kuba: Ein Freibrief für Moskau und Peking?",
       "pubDate": "Tue, 29 Dec 2026 05:21:06 +0000",
       "audioUrl": "https://audio.podigee-cdn.net/2668405-m-42248892f1525c4d4fd130ac7afc3751.mp3?source=feed",
-      "clean": {
-        "url": "r2:h/a96fc344b0c5.mp3",
-        "file": "a96fc344b0c5.mp3",
-        "durationSeconds": 554,
-        "chapters": [
-          {
-            "start": 0,
-            "title": "Übersicht"
-          },
-          {
-            "start": 35.04,
-            "title": "Kuba"
-          },
-          {
-            "start": 150.94,
-            "title": "Datendiebstahl"
-          },
-          {
-            "start": 227.49,
-            "title": "Europas Konzerne"
-          },
-          {
-            "start": 313.76,
-            "title": "Zinsen"
-          },
-          {
-            "start": 400.9,
-            "title": "Reisechaos"
-          },
-          {
-            "start": 486.62,
-            "title": "Saugroboter"
-          },
-          {
-            "start": 519.87,
-            "title": "Zum Schluss: PS"
-          }
-        ]
-      },
+      "clean": null,
       "feedDurationSeconds": 554,
       "adRanges": [],
       "chapters": [
@@ -2852,6 +2814,75 @@
       "durationSeconds": 554,
       "model": "gong",
       "detectedAt": "2026-12-29T06:12:38.176077Z"
+    },
+    "23aef9a776ef0b800b94d9b3d041882a": {
+      "podcastId": "handelsblatt",
+      "podcast": "Handelsblatt Morning Briefing",
+      "title": "Reformstau mit Ansage / Wie Chefs Zeit gewinnen",
+      "pubDate": "Wed, 30 Dec 2026 04:54:27 +0000",
+      "audioUrl": "https://audio.podigee-cdn.net/2668406-m-ffae37d6dae7717fa6ce00446c620a86.mp3?source=feed",
+      "clean": {
+        "url": "r2:h/abd9366a7492.mp3",
+        "file": "abd9366a7492.mp3",
+        "durationSeconds": 477,
+        "chapters": [
+          {
+            "start": 0,
+            "title": "Übersicht"
+          },
+          {
+            "start": 32.32,
+            "title": "An das Sprichwort, was du heute kannst besorgen, …"
+          },
+          {
+            "start": 205.89,
+            "title": "Zeitmanagement"
+          },
+          {
+            "start": 313.02,
+            "title": "Märkte"
+          },
+          {
+            "start": 393.86,
+            "title": "Immobilien"
+          },
+          {
+            "start": 449.6,
+            "title": "Zum Schluss: Zum Abschluss ein Geständnis"
+          }
+        ]
+      },
+      "feedDurationSeconds": 477,
+      "adRanges": [],
+      "chapters": [
+        {
+          "start": 0,
+          "title": "Übersicht"
+        },
+        {
+          "start": 32.32,
+          "title": "An das Sprichwort, was du heute kannst besorgen, …"
+        },
+        {
+          "start": 205.89,
+          "title": "Zeitmanagement"
+        },
+        {
+          "start": 313.02,
+          "title": "Märkte"
+        },
+        {
+          "start": 393.86,
+          "title": "Immobilien"
+        },
+        {
+          "start": 449.6,
+          "title": "Zum Schluss: Zum Abschluss ein Geständnis"
+        }
+      ],
+      "durationSeconds": 477,
+      "model": "gong",
+      "detectedAt": "2026-12-30T05:22:02.985448Z"
     }
   }
 }
