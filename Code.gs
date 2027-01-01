@@ -1,7 +1,8 @@
 /**
  * Podcast RSS Proxy
- * Version: v3.4 (29.12.2026)
+ * Version: v3.5 (01.01.2027)
  * ------------------
+ * v3.5: Mit Mindestlänge oder Titelfilter den ganzen Feed durchsuchen.
  * v3.4: Grosse ARD-Sendungen ganz lesen (seitenweise) - Serien darin, die
  *       weiter hinten stehen, werden gefunden.
  * v3.3: ARD-Sendungen direkt bei der ARD Audiothek lesen.
@@ -45,7 +46,7 @@ var DLF_AUDIO_MAX_DURATION_SECONDS = 300; // alles über 5 Min. wird verworfen
 var DLF_AUDIO_PROP_KEY = 'dlfAudioEpisodes_v1';
 
 // --- Sammlung: KI sortiert dasselbe Thema aus (nur nach "Ja" in der App) ---
-var CODE_VERSION = 'v3.4 (29.12.2026)';
+var CODE_VERSION = 'v3.5 (01.01.2027)';
 var SAMMLUNG_KI_MODEL = 'google/gemini-3.7-flash';
 var SAMMLUNG_KI_MAX_BEITRAEGE = 120;   // mehr schickt die App an einem Tag nicht
 var SAMMLUNG_KI_MAX_PRO_TAG = 30;      // Schutz: die Web-App ist öffentlich, mehr Aufrufe pro Tag werden abgelehnt
@@ -185,18 +186,11 @@ function doGet(e) {
       return jsonResponse({ error: 'Keine Episoden im Feed gefunden' });
     }
 
-    // Wenn nach Mindestdauer oder Titel gefiltert wird, weiter in den Feed
-    // hineinschauen, damit trotz übersprungener Episoden genug zusammenkommen.
-    // titleContains braucht mehr Tiefe als minDuration, weil bei einem
-    // Sammel-Feed mit mehreren Künstlern oft nur jede 6.-8. Episode passt.
-    // titleExcludes wirft dagegen nur vereinzelt Episoden raus, braucht also
-    // nur wenig zusätzliche Tiefe.
-    var scanMultiplier = 1;
-    if (minDuration > 0) scanMultiplier = Math.max(scanMultiplier, 8);
-    if (titleContains) scanMultiplier = Math.max(scanMultiplier, 15);
-    if (titleExcludes) scanMultiplier = Math.max(scanMultiplier, 2);
+    // Wird nach Mindestdauer oder Titel gefiltert, den ganzen Feed durchsehen:
+    // Die letzte passende Folge soll erscheinen, egal wie weit hinten sie steht.
+    var filter = serie || minDuration > 0 || titleContains || titleExcludes;
     var maxEpisodes = serie ? SERIE_MAX_TEILE : MAX_EPISODES;
-    var scanLimit = serie ? items.length : Math.min(items.length, MAX_EPISODES * scanMultiplier);
+    var scanLimit = filter ? items.length : Math.min(items.length, MAX_EPISODES);
     var episodes = [];
 
     for (var i = 0; i < scanLimit && episodes.length < maxEpisodes; i++) {

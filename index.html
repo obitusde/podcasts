@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<!-- Podcasts - Version v3.1 (30.11.2026)
+<!-- Podcasts - Version v4.0 (01.01.2027)
+     v4.0: Stelle wird beim Hören laufend gespeichert, Hörprotokoll, Sammlung
+     mit bis zu 20 ungehörten Beiträgen (neueste oben), Knopf "+1 Min.".
      v3.1: Player höher (Themenliste ca. halber Bildschirm, grössere Schrift),
      keine Zeiten/Längen mehr in der Themenliste, "Thema" statt "+30s".
      v3.0: Sammlung nur Beiträge bis 5 Minuten; KI sortiert dasselbe Thema
@@ -184,7 +186,6 @@
     border-radius: 12px; border: 2px solid var(--border); background: var(--player-btn-bg);
     color: var(--text); font-size: 30px; line-height: 1; cursor: pointer;
   }
-  #skip-chapter.serie { font-size: 15px; line-height: 1.1; white-space: normal; }
   #neu-dialog {
     position: fixed; inset: 0; z-index: 80; overflow-y: auto;
     background: var(--bg); padding: 20px; box-sizing: border-box;
@@ -202,6 +203,9 @@
     color: var(--text); font-family: inherit; font-size: 25px; font-weight: 800; cursor: pointer;
   }
   #neu-dialog button.haupt { background: var(--accent); border-color: var(--accent); color: #101214; }
+  #neu-dialog .protokoll { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+  #neu-dialog .protokoll div:nth-child(2) { font-weight: 700; }
+  #neu-dialog .protokoll div:first-child, #neu-dialog .protokoll div:last-child { color: var(--text-dim); }
   #neu-dialog button.teil { text-align: left; font-size: 18px; font-weight: 600; min-height: 60px; margin-top: 10px; white-space: pre-wrap; }
   #neu-dialog button.teil[aria-pressed="false"] { opacity: 0.45; border-color: var(--border); }
   .speicher-btn.fehlt {
@@ -726,6 +730,7 @@
 <main>
   <div class="grid" id="grid"></div>
   <button id="neu" type="button" class="neu-btn">+ Podcast hinzufügen</button>
+  <button id="protokoll" type="button" class="speicher-btn">Hörprotokoll</button>
   <button id="speicher" type="button" class="speicher-btn">Speicher-Adresse</button>
 </main>
 
@@ -778,7 +783,7 @@
       <button id="back5">-5s</button>
       <button id="fwd5">+5s</button>
       <button id="fwd10">+10s</button>
-      <button id="skip-chapter" aria-label="Nächstes Thema" disabled>Thema &#9197;</button>
+      <button id="skip-chapter" aria-label="Nächstes Thema" disabled>+1 Min.</button>
     </div>
   </div>
 </div>
@@ -1846,7 +1851,10 @@ const skipChapterBtn = document.getElementById('skip-chapter');
 let activeCard = null;       // Karte, die zuletzt geklickt/fokussiert wurde
 let activeEpisode = null;    // { podcastName, guid } der aktuell geladenen Episode
 let activeEpisodeEnded = false; // true, wenn die aktuelle Episode natürlich zu Ende gelaufen ist
-let saveProgressTimer = null;
+const STELLE_ALLE_MS = 5000;     // so oft wird die Stelle beim Hören gespeichert
+let stelleGespeichert = 0;
+let stelleBereit = false;        // siehe persistProgress
+let activeAbspann = 0;           // Serie: gemerkte Länge des Abspanns in Sekunden
 
 const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
@@ -1901,13 +1909,20 @@ function renderTodayHeader() {
   });
 }
 
+// Texte aus Feeds und aus der Tabelle, sicher für innerHTML.
+function alsText(text) {
+  const el = document.createElement('span');
+  el.textContent = text;
+  return el.innerHTML;
+}
+
 function createCard(podcast) {
   const card = document.createElement('div');
   card.className = 'card loading';
   // Der Podcast-Name steht als eigene Zeile ganz oben links (also auch
   // über dem Bild) - so bleibt für Name und Titel die volle Kachelbreite.
   card.innerHTML = `
-    <p class="card-podcast">${podcast.name}</p>
+    <p class="card-podcast"></p>
     <div class="card-body">
       <img src="" alt="" loading="lazy" decoding="async">
       <div class="card-text">
@@ -1916,6 +1931,7 @@ function createCard(podcast) {
       </div>
     </div>
   `;
+  card.querySelector('.card-podcast').textContent = podcast.name;
   card.podcast = podcast; // für späteres Neuladen (Aktualisieren-Knopf)
   grid.appendChild(card);
   return card;
@@ -1935,6 +1951,22 @@ function feedUrl(podcast) {
       (podcast.serie ? '&serie=1' : '');
 }
 
+// Mindestlänge (DLF Nachrichten): Steht im Feed gerade keine Ausgabe, die lang
+// genug ist (Feiertage), gilt die letzte, die es gab - egal wie alt.
+const LETZTE_LANGE_KEY = 'letzteLange_v1';
+
+function mitLetzterLangen(podcast, data) {
+  let gemerkt = {};
+  try { gemerkt = JSON.parse(localStorage.getItem(LETZTE_LANGE_KEY)) || {}; } catch (e) {}
+  const key = podcast.id || podcast.name;
+  if (data.episodes && data.episodes.length) {
+    gemerkt[key] = data.episodes[0];
+    try { localStorage.setItem(LETZTE_LANGE_KEY, JSON.stringify(gemerkt)); } catch (e) {}
+    return data;
+  }
+  return gemerkt[key] ? { episodes: [gemerkt[key]] } : data;
+}
+
 async function loadPodcast(podcast, card) {
   try {
     card.istSerie = !!podcast.serie;
@@ -1942,6 +1974,7 @@ async function loadPodcast(podcast, card) {
     let data = { episodes: freie };
     // Ohne fertig geschnittene Folge läuft der Podcast wie jeder andere.
     if (!freie.length) data = await (await fetch(feedUrl(podcast))).json();
+    if (podcast.minDurationSeconds) data = mitLetzterLangen(podcast, data);
 
     if (data.error || !data.episodes || data.episodes.length === 0) {
       showCardError(card, podcast, data.error || 'Kein Audio gefunden');
@@ -2082,7 +2115,7 @@ function renderCard(card, podcastName, index, options) {
   if (istSammlung(card)) {
     const listenedS = !!pState.listened[episode.guid];
     dateEl.innerHTML = `Beitrag ${index + 1} von ${card.episodes.length} · ` +
-      durationPrefix + (episode.podcastName || '') +
+      durationPrefix + alsText(episode.podcastName || '') +
       (listenedS ? ' <span class="card-listened">✓ gehört</span>' : '');
     return;
   }
@@ -2099,7 +2132,7 @@ function renderCard(card, podcastName, index, options) {
     dateEl.innerHTML = 'Keine ältere Folge geladen <span class="card-listened">✓ gehört</span>';
   } else {
     const listened = !!pState.listened[episode.guid];
-    dateEl.innerHTML = durationPrefix + formatDateNoYear(episode.pubDate) +
+    dateEl.innerHTML = durationPrefix + alsText(formatDateNoYear(episode.pubDate)) +
       (listened ? ' <span class="card-listened">✓ gehört</span>' : '');
   }
 }
@@ -2142,7 +2175,7 @@ function onCardClick(card) {
   if (activeCard === card && isPlayerBarHidden() && !activeEpisodeEnded) {
     showPlayerBar();
     // Mit × geschlossen (= angehalten)? Dann an derselben Stelle weiterspielen.
-    if (audio.src && audio.paused && !activeEpisodeEnded) audio.play();
+    if (audio.src && audio.paused && !activeEpisodeEnded) weiterspielen();
     return;
   }
 
@@ -2155,17 +2188,18 @@ function onCardClick(card) {
     let ziel = pState.currentIndex;
     // Läuft oder pausiert gerade ein Beitrag, geht es dort weiter (die Stelle
     // ist gemerkt). Sonst beginnt die Sammlung beim ersten Beitrag, der weder
-    // gehört noch übersprungen ist - sind alle durch, von vorn.
+    // gehört noch übersprungen ist. Sind alle durch, rückt Älteres nach.
     const imGange = activeCard === card && !activeEpisodeEnded;
     if (!imGange) {
       ziel = sammlungOffener(card.episodes, pState);
       if (ziel === -1) {
-        pState.listened = {};
-        pState.skipped = {};
+        zeigeSammlung();
+        if (!card.episodes.length) return;
         ziel = 0;
+      } else {
+        pState.currentIndex = ziel;
+        saveAllState(allState);
       }
-      pState.currentIndex = ziel;
-      saveAllState(allState);
     }
     renderCard(card, podcastName, ziel);
     playEpisode(card, podcastName, ziel);
@@ -2176,7 +2210,7 @@ function onCardClick(card) {
     // Die laufende Serie antippen blättert nicht weiter, sondern spielt weiter.
     if (activeCard === card && !activeEpisodeEnded) {
       showPlayerBar();
-      if (audio.paused) audio.play();
+      if (audio.paused) weiterspielen();
       return;
     }
     let ziel = card.episodes.findIndex((e) => !pState.listened[e.guid]);
@@ -2227,6 +2261,10 @@ function onCardClick(card) {
 }
 
 function playEpisode(card, podcastName, index) {
+  // Wechsel ohne Pause: die Stelle der bisherigen Folge zuerst sichern.
+  if (activeEpisode && !activeEpisodeEnded) persistProgress();
+  protokollEnde('Wechsel');
+  stelleBereit = false;
   sammlungAbbrechen();   // eine neue Wahl beendet das Warten auf den naechsten Beitrag
   document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
   card.classList.add('active');
@@ -2275,6 +2313,8 @@ function playEpisode(card, podcastName, index) {
       activeClean = null;
       activeAdRanges = buildAdRanges(podcastName, episode);
       activeChapters = buildChapters(episode);
+      stelleBereit = false;      // auch in der Originaldatei an die gemerkte Stelle
+      audio.addEventListener('loadedmetadata', resume);
       audio.src = episode.audioUrl;
       audio.load();
       audio.play().catch(() => {});
@@ -2284,9 +2324,15 @@ function playEpisode(card, podcastName, index) {
 
   setMediaMetadata(anzeigeName, episode, coverUrl);
 
-  const savedProgress = pState.progress[episode.guid];
+  activeAbspann = card.istSerie ? pState.abspann || 0 : 0;
   const resume = () => {
+    // Inzwischen eine andere Folge gewählt: deren Stelle nicht verstellen.
+    if (!activeEpisode || activeEpisode.guid !== episode.guid) {
+      audio.removeEventListener('loadedmetadata', resume);
+      return;
+    }
     if (!activeClean) checkAnalysisFitsFile(podcastName, episode);
+    const savedProgress = getPodcastState(loadAllState(), podcastName).progress[episode.guid];
     // Gespeicherte Position nur übernehmen, wenn sie im hörbaren Bereich
     // liegt und nicht praktisch am Ende - sonst beim Inhalt anfangen.
     const start = contentStart();
@@ -2298,11 +2344,12 @@ function playEpisode(card, podcastName, index) {
     const startAt = useSaved ? savedProgress : start;
     if (startAt > 0) audio.currentTime = startAt;
     audio.removeEventListener('loadedmetadata', resume);
+    stelleBereit = true;
     updateTransportUI();
   };
   audio.addEventListener('loadedmetadata', resume);
 
-  audio.play();
+  audio.play().catch(() => {});   // abgelehnt, wenn sofort die nächste Folge gewählt wird
   playerBar.classList.add('visible');
   showPlayerBar(); // beim Starten einer Folge immer zeigen
   syncMainPadding();
@@ -2315,7 +2362,11 @@ function playEpisode(card, podcastName, index) {
 // 'ended'-Handler, damit es nicht zu widersprüchlichen Neu-Renderings
 // zwischen 'pause' (das vor 'ended' feuert) und 'ended' kommt.
 function persistProgress() {
-  if (!activeEpisode || !audio.duration) return;
+  // stelleBereit: erst wenn die gemerkte Stelle angesprungen ist. Vorher steht
+  // die Datei bei 0 und würde die gemerkte Stelle überschreiben.
+  if (!activeEpisode || !audio.duration || !stelleBereit) return;
+  stelleGespeichert = Date.now();
+  protokollWeiter();
   const allState = loadAllState();
   const pState = getPodcastState(allState, activeEpisode.podcastName);
   pState.progress[activeEpisode.guid] = audio.currentTime;
@@ -2348,10 +2399,8 @@ audio.addEventListener('timeupdate', () => {
     }
 
     // Serie: den gemerkten Abspann überspringen.
-    const abspann = activeCard && activeCard.istSerie
-      ? getPodcastState(loadAllState(), activeEpisode.podcastName).abspann : 0;
-    if (abspann && audio.duration > 600 && !audio.paused && !isSeeking &&
-        audio.duration - audio.currentTime <= abspann) {
+    if (activeAbspann && activeCard && activeCard.istSerie && audio.duration > 600 &&
+        !audio.paused && !isSeeking && audio.duration - audio.currentTime <= activeAbspann) {
       audio.pause();
       persistProgress();
       handleEpisodeEnd();
@@ -2366,17 +2415,20 @@ audio.addEventListener('timeupdate', () => {
     }
   }
   updateTransportUI();
-  // Die Nummer wird beim Feuern zurückgesetzt. Browser vergeben Timer-
-  // Nummern wieder, sobald ein Timer durch ist: Stünde hier weiter eine
-  // alte Nummer, würde der nächste clearTimeout einen FREMDEN Timer
-  // abräumen, der sie inzwischen bekommen hat.
-  clearTimeout(saveProgressTimer);
-  saveProgressTimer = setTimeout(() => {
-    saveProgressTimer = null;
-    persistProgress();
-  }, 3000);
+  // Laufend speichern, nicht erst beim Anhalten: Android beendet die App im
+  // Hintergrund ohne Vorwarnung.
+  if (!audio.paused && Date.now() - stelleGespeichert >= STELLE_ALLE_MS) persistProgress();
 });
-audio.addEventListener('pause', persistProgress);
+audio.addEventListener('pause', () => {
+  persistProgress();
+  protokollEnde(audio.ended ? 'Ende der Folge' : 'Pause');
+});
+audio.addEventListener('playing', protokollStart);
+audio.addEventListener('seeked', persistProgress);
+window.addEventListener('pagehide', persistProgress);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') persistProgress();
+});
 audio.addEventListener('loadedmetadata', updateTransportUI);
 audio.addEventListener('durationchange', updateTransportUI);
 
@@ -2447,6 +2499,19 @@ function updateTransportUI() {
   }
 }
 
+// Weiterspielen. Nach einem Netzabbruch ist die Datei tot - dann die Folge neu
+// laden, sie setzt an der gespeicherten Stelle wieder ein.
+function weiterspielen() {
+  if (audio.error && activeCard && activeEpisode) {
+    const idx = activeCard.episodes.findIndex((e) => e.guid === activeEpisode.guid);
+    if (idx !== -1) {
+      playEpisode(activeCard, activeEpisode.podcastName, idx);
+      return;
+    }
+  }
+  audio.play().catch(() => {});
+}
+
 function togglePlayPause() {
   if (!audio.src) return;
   if (audio.paused) {
@@ -2456,7 +2521,7 @@ function togglePlayPause() {
       audio.currentTime = contentStart();
       activeEpisodeEnded = false;
     }
-    audio.play();
+    weiterspielen();
   } else {
     audio.pause();
   }
@@ -2537,22 +2602,17 @@ function updateChapterUI() {
   if (!chapterRow || !chapterListEl) return;
   const liste = themenEintraege();
 
-  const serie = !!(activeCard && activeCard.istSerie);
+  // Ohne Themenliste spult der Knopf eine Minute vor.
   if (skipChapterBtn) {
-    skipChapterBtn.classList.toggle('serie', serie);
-    const text = serie ? 'Nächster Teil ⏭' : 'Thema ⏭';
-    if (skipChapterBtn.textContent !== text) skipChapterBtn.textContent = text;
-  }
-  if (serie) {
-    const idx = activeCard.episodes.findIndex((e) => activeEpisode && e.guid === activeEpisode.guid);
-    if (skipChapterBtn) skipChapterBtn.disabled = idx === -1 || idx + 1 >= activeCard.episodes.length && activeEpisodeEnded;
-    chapterRow.setAttribute('hidden', '');
-    themenSchluessel = '';
-    return;
+    const text = liste ? 'Thema ⏭' : '+1 Min.';
+    if (skipChapterBtn.textContent !== text) {
+      skipChapterBtn.textContent = text;
+      skipChapterBtn.setAttribute('aria-label', liste ? 'Nächstes Thema' : 'Eine Minute vor');
+    }
+    skipChapterBtn.disabled = !activeEpisode;
   }
 
   if (!liste) {
-    if (skipChapterBtn) skipChapterBtn.disabled = true;   // keine Themen: Knopf grau
     themenSchluessel = '';
     themenJetzt = -1;
     chapterListEl.textContent = '';
@@ -2593,7 +2653,6 @@ function updateChapterUI() {
     if (li) chapterListEl.scrollTop = Math.max(0, li.offsetTop - 12);
   }
 
-  if (skipChapterBtn) skipChapterBtn.disabled = false;
   if (chapterRow.hasAttribute('hidden')) {
     chapterRow.removeAttribute('hidden');
     syncMainPadding();
@@ -2611,14 +2670,6 @@ if (chapterListEl) {
     const i = Number(btn.dataset.index);
     if (istSammlung(activeCard)) {
       sammlungAbbrechen();
-      // Wer einen späteren Beitrag antippt, hat die dazwischen übersprungen.
-      const allStateL = loadAllState();
-      const pStateL = getPodcastState(allStateL, SAMMLUNG_NAME);
-      for (let k = pStateL.currentIndex; k < i; k++) {
-        const e = activeCard.episodes[k];
-        if (e && !pStateL.listened[e.guid]) pStateL.skipped[e.guid] = true;
-      }
-      saveAllState(allStateL);
       spieleSammlung(i);
       return;
     }
@@ -2640,11 +2691,10 @@ function skipToNextChapter() {
     sammlungSpringe(1);
     return;
   }
-  if (activeCard && activeCard.istSerie) {
-    naechsterTeil();
+  if (activeChapters.length === 0) {
+    skip(60);
     return;
   }
-  if (activeChapters.length === 0) return;
   const idx = currentChapterIndex();
   const next = activeChapters[idx + 1];
 
@@ -2669,6 +2719,11 @@ function goToEpisode(delta) {
   if (!activeCard || !activeEpisode || !activeCard.episodes) return;
   const idx = activeCard.episodes.findIndex(e => e.guid === activeEpisode.guid);
   if (idx === -1) return;
+  // "Teil danach" heisst: dieser ist erledigt.
+  if (activeCard.istSerie && delta < 0) {
+    naechsterTeil();
+    return;
+  }
   const target = idx + (activeCard.istSerie ? -delta : delta);
   if (target < 0 || target >= activeCard.episodes.length) return;
 
@@ -2676,6 +2731,9 @@ function goToEpisode(delta) {
   const allState = loadAllState();
   const pState = getPodcastState(allState, podcastName);
   pState.currentIndex = target;
+  // Zurück zu einem gehörten Teil: Er gilt wieder als offen, sonst ginge es
+  // nach dem nächsten Öffnen nicht dort weiter.
+  if (activeCard.istSerie) delete pState.listened[activeCard.episodes[target].guid];
   saveAllState(allState);
   renderCard(activeCard, podcastName, target);
   playEpisode(activeCard, podcastName, target);
@@ -2691,9 +2749,9 @@ function updateEpisodeNavButtons() {
   }
   const serie = !!(activeCard && activeCard.istSerie);
   prevEpisodeBtn.textContent = serie ? '◀ Teil davor' : '◀ älter';
-  nextEpisodeBtn.textContent = serie ? 'Teil danach ▶' : 'neuer ▶';
+  nextEpisodeBtn.textContent = !serie ? 'neuer ▶' : idx + 1 >= total ? 'Gehört ✓' : 'Teil danach ▶';
   prevEpisodeBtn.disabled = serie ? idx <= 0 : idx === -1 || idx + 1 >= total;
-  nextEpisodeBtn.disabled = serie ? idx === -1 || idx + 1 >= total : idx <= 0;
+  nextEpisodeBtn.disabled = serie ? idx === -1 : idx <= 0;
 }
 
 if (prevEpisodeBtn) prevEpisodeBtn.addEventListener('click', () => goToEpisode(1));
@@ -2710,8 +2768,8 @@ if (nextEpisodeBtn) nextEpisodeBtn.addEventListener('click', () => goToEpisode(-
 
    Dasselbe Thema: Kostenlos greift immer die vorsichtige Titel-Regel
    (titelAehnlich). Zusätzlich prüft die KI im Apps Script die ganze
-   Tagesliste (sortiereSammlungMitKi): ein günstiger Aufruf pro neuem
-   Schwung, ohne Ja-Frage (höchstens 30 Aufrufe am Tag, Cache).
+   Liste (sortiereSammlungMitKi): ein günstiger Aufruf, wenn Neues da
+   ist, höchstens einmal je Stunde, ohne Ja-Frage.
 
    Warum die Liste hier entsteht und nicht im Lauf auf GitHub:
    DLF Audiobeiträge hat keinen gewöhnlichen Feed, sondern wird
@@ -2719,22 +2777,19 @@ if (nextEpisodeBtn) nextEpisodeBtn.addEventListener('click', () => goToEpisode(-
    Lauf käme da nicht heran - und genau dieser Podcast liefert
    die meisten kurzen Beiträge.
 
-   Eine Liste je Tag. Um 7:00 und um 15:00 wird sie ERGÄNZT: Was
-   seitdem erschienen ist, kommt ans Ende, und die gemerkte
-   Stelle bleibt. Ungehörtes verschwindet also nicht mittags.
-   Erst am nächsten Morgen beginnt eine neue Liste, die alte ist
-   dann weg. Was einmal in einer Liste stand, kommt nicht wieder.
-
-   Angestossen wird das beim Öffnen der App (oder beim
-   Aktualisieren), sobald ein neuer Abschnitt begonnen hat;
-   dazwischen bleibt die Liste unverändert.
+   Immer bis zu SAMMLUNG_ANZAHL ungehörte Beiträge, der neueste
+   oben, ohne Altersgrenze (v4.0; vorher eine Liste je Tag). Bei
+   jedem Öffnen und Aktualisieren kommt Neues dazu, Gehörtes und
+   Übersprungenes fällt heraus, Älteres rückt nach.
    ============================================================ */
 
 const SAMMLUNG_NAME = 'Sammlung';
-// v2: Die erste Fassung hat Beiträge verworfen und die Liste mittags
-// ersetzt. Das Gedächtnis aus dieser Zeit ist unbrauchbar - mit neuem
-// Schlüssel beginnt es sauber.
-const SAMMLUNG_KEY = 'podcastSammlung_v2';
+const SAMMLUNG_KEY = 'podcastSammlung_v3';
+const SAMMLUNG_KEY_ALT = 'podcastSammlung_v2';   // Tageslisten bis v3.1
+const SAMMLUNG_ANZAHL = 20;              // so viele Beiträge stehen höchstens in der Liste
+const SAMMLUNG_GLEICH_STUNDEN = 18;      // nur so nah beieinander gilt Ähnliches als doppelt
+                                         // (der Börsenbericht heisst jeden Tag gleich)
+const SAMMLUNG_KI_ABSTAND_MS = 60 * 60000;
 const SAMMLUNG_PAUSE_MS = 2000;          // Pause zwischen zwei Beiträgen
 const SAMMLUNG_GEDAECHTNIS_TAGE = 14;    // so lange gilt "war schon mal drin"
 const SAMMLUNG_MAX_SEKUNDEN = 300;       // längere Beiträge kommen nicht in die Liste
@@ -2758,16 +2813,15 @@ function istSammlung(card) {
   return !!(card && card.istSammlung);
 }
 
-/**
- * Der laufende Zeitabschnitt: "A" von 7:00 bis 15:00, "B" ab 15:00 bis zum
- * nächsten Morgen um 7:00. Der TAG wechselt um 7:00, nicht um Mitternacht:
- * Um 6:30 gilt noch die Liste von gestern, sonst stünde man früh vor einer
- * leeren Liste, die erst um 7:00 neu entsteht.
- *
- * `seit` ist der früheste Zeitpunkt, ab dem ein Beitrag in die Liste darf:
- * gestern 15:00. So kommt auch der Kommentar vom Vorabend mit, und morgens
- * um 5 Uhr erschienene Beiträge fehlen abends nicht.
- */
+// Nach dem Beitrag an `index` geht es beim nächsten offenen weiter unten
+// weiter; ist dort nichts mehr, bei dem, was inzwischen oben dazukam.
+function sammlungNaechster(items, pState, index) {
+  for (let i = index + 1; i < items.length; i++) {
+    if (!pState.listened[items[i].guid] && !pState.skipped[items[i].guid]) return i;
+  }
+  return sammlungOffener(items, pState);
+}
+
 // Erster Beitrag der Liste, der weder gehört noch übersprungen ist; -1, wenn
 // alle erledigt sind.
 function sammlungOffener(items, pState) {
@@ -2805,35 +2859,38 @@ function titelAehnlich(a, b) {
   return gemeinsam >= 3 && gemeinsam / Math.min(A.size, B.size) >= 0.6;
 }
 
-function sammlungSlot(jetzt) {
-  const d = jetzt || new Date();
-  const stunde = d.getHours();
-  const tag = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  if (stunde < 7) tag.setDate(tag.getDate() - 1);
-  const kennung = stunde >= 7 && stunde < 15 ? 'A' : 'B';
-  // Als Datum gebaut statt "minus 16 Stunden": So stimmt es auch an den
-  // Tagen der Zeitumstellung.
-  const seit = new Date(tag.getFullYear(), tag.getMonth(), tag.getDate() - 1, 15, 0, 0);
-  const datum = tagesText(tag);
-  return { id: datum + '-' + kennung, tag: datum, seit };
-}
-
+/**
+ * items:      die Liste, neueste zuerst
+ * gesehen:    Kennung -> Tag, an dem der Beitrag zuletzt in einem Feed stand.
+ *             Danach wird aufgeräumt.
+ * raus:       Kennungen, die nicht (wieder) hineindürfen
+ * fertig:     Titel und Zeit gehörter Beiträge - dieselbe Meldung aus einer
+ *             anderen Quelle soll nicht noch einmal kommen
+ * kiGeprueft: von der KI schon auf dasselbe Thema geprüft
+ */
 function ladeSammlung() {
-  try { localStorage.removeItem('podcastSammlung_v1'); } catch (e) {}   // Reste der ersten Fassung
-  try {
-    const roh = JSON.parse(localStorage.getItem(SAMMLUNG_KEY));
-    if (roh && typeof roh === 'object') {
-      return {
-        slot: roh.slot || null,
-        tag: roh.tag || null,
-        quellen: Array.isArray(roh.quellen) ? roh.quellen : [],
-        items: Array.isArray(roh.items) ? roh.items : [],
-        gesehen: roh.gesehen && typeof roh.gesehen === 'object' ? roh.gesehen : {},
-        kiGeprueft: roh.kiGeprueft && typeof roh.kiGeprueft === 'object' ? roh.kiGeprueft : {}
-      };
-    }
-  } catch (e) { /* kaputter oder leerer Speicher: von vorn */ }
-  return { slot: null, tag: null, quellen: [], items: [], gesehen: {}, kiGeprueft: {} };
+  const objekt = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const lies = (key) => {
+    try { return objekt(JSON.parse(localStorage.getItem(key))); } catch (e) { return {}; }
+  };
+  let roh = lies(SAMMLUNG_KEY);
+  if (!Array.isArray(roh.items)) {
+    // Umstieg: Was in früheren Tageslisten schon stand, kommt nicht noch einmal;
+    // die Liste von heute bleibt.
+    const alt = lies(SAMMLUNG_KEY_ALT);
+    const items = Array.isArray(alt.items) ? alt.items : [];
+    const raus = Object.assign({}, objekt(alt.gesehen));
+    items.forEach((it) => { delete raus[it.guid]; });
+    roh = { items, raus, gesehen: objekt(alt.gesehen), kiGeprueft: objekt(alt.kiGeprueft) };
+  }
+  return {
+    items: roh.items,
+    gesehen: objekt(roh.gesehen),
+    raus: objekt(roh.raus),
+    fertig: objekt(roh.fertig),
+    kiGeprueft: objekt(roh.kiGeprueft),
+    kiZuletzt: Number(roh.kiZuletzt) || 0
+  };
 }
 
 function speichereSammlung(daten) {
@@ -2846,145 +2903,107 @@ function tagesText(d) {
     String(d.getDate()).padStart(2, '0');
 }
 
+// Stammen zwei Beiträge aus derselben Zeit? Sonst sind sie nie "doppelt".
+function sammlungZeitnah(a, b) {
+  return Math.abs(new Date(a) - new Date(b)) <= SAMMLUNG_GLEICH_STUNDEN * 3600000;
+}
+
+// Kennung des Beitrags, der gerade läuft oder pausiert ist (oder null).
+function sammlungLaufend() {
+  return sammlungCard && activeCard === sammlungCard && activeEpisode && audio.src && !activeEpisodeEnded
+    ? activeEpisode.guid : null;
+}
+
 /**
- * Ergänzt die Liste des Tages um alles, was neu ist - oder beginnt am
- * ersten Abschnitt eines neuen Tages eine neue.
+ * Stellt die Liste zusammen: die neuesten ungehörten Beiträge aus der
+ * bisherigen Liste und aus allen geladenen Quellen. Der laufende Beitrag
+ * bleibt immer, und die gemerkte Stelle zeigt danach wieder auf ihn.
  *
- * Neu ist, was im Zeitfenster liegt (siehe sammlungSlot) und noch in keiner
- * Liste stand. Die Kennungen wandern sofort ins Gedächtnis: Sonst stünde
- * ein Beitrag, der noch im Feed hängt, am nächsten Tag erneut da.
- *
- * Beiträge über SAMMLUNG_MAX_SEKUNDEN kommen nicht hinein. Die Dauer steht
- * je nach Feed als "283", "4:43" oder "00:02:49" da und wird mit
- * dauerSekunden gelesen (die erste Fassung hat sie als Zahl gelesen und damit
- * jeden Beitrag aus normalen Feeds verworfen). Ohne Dauer-Angabe bleibt der
- * Beitrag drin: lieber einer zu viel als ein kurzer verloren.
- *
- * Fehlt ein Feed noch (nicht geladen oder ausgefallen), wird der Abschnitt
- * NICHT als erledigt vermerkt. Beim nächsten Aufruf wird nachgeholt, was
- * fehlt; durch das Gedächtnis kommt nichts doppelt.
+ * Fehlt ein Feed gerade, bleiben seine Beiträge aus der alten Liste stehen.
+ * Ohne Dauer-Angabe bleibt ein Beitrag drin: lieber einer zu viel als ein
+ * kurzer verloren.
  */
-function baueSammlung(jetzt) {
-  const slot = sammlungSlot(jetzt);
+function baueSammlung() {
   const daten = ladeSammlung();
+  const allState = loadAllState();
+  const pState = getPodcastState(allState, SAMMLUNG_NAME);
+  const heute = tagesText(new Date());
+  const laufend = sammlungLaufend();
 
-  // Welche Quellen liefern gerade? Kommt in der Tabelle eine dazu (z.B.
-  // Tagesschau Audio), muss die laufende Liste auch innerhalb ihres Zeit-
-  // fensters nachgefüllt werden - sonst käme die neue Quelle erst beim
-  // nächsten Fenster, im schlimmsten Fall erst am nächsten Morgen.
-  const quellen = Array.from(grid.children)
-    .filter((c) => c.podcast && c.podcast.sammlung)
-    .map((c) => c.podcast.id)
-    .sort();
-  const bekannt = daten.quellen || [];
-  const nichtsNeues = quellen.every((id) => bekannt.includes(id));
-  if (daten.slot === slot.id && nichtsNeues) return daten;
-
-  const neuerTag = daten.tag !== slot.tag;
-  // Beim Tageswechsel (7 Uhr) bleibt, was in der alten Liste noch weder gehört
-  // noch übersprungen war und seit gestern 15 Uhr erschienen ist. Sonst
-  // verschwindet morgens um 7 die ganze Liste, auch Beiträge von 5 Uhr, die
-  // man noch nicht gehört hat. Gehörtes, Übersprungenes und Älteres ist weg.
-  const pAlt = getPodcastState(loadAllState(), SAMMLUNG_NAME);
-  const uebernommen = neuerTag
-    ? daten.items.filter((it) => !pAlt.listened[it.guid] && !(pAlt.skipped || {})[it.guid] &&
-        new Date(it.pubDate) >= slot.seit)
-    : [];
-  const liste = neuerTag ? uebernommen.slice() : daten.items.slice();
-  const altLaenge = liste.length;
-
-  const heute = tagesText(jetzt || new Date());
-  const gesehen = Object.assign({}, daten.gesehen);
-  const neu = [];
-  let alleDa = true;
-
+  const kandidaten = new Map();
+  const inListe = new Set(daten.items.map((it) => it.guid));
+  daten.items.forEach((it) => { kandidaten.set(it.guid, it); daten.gesehen[it.guid] = heute; });
   Array.from(grid.children).forEach((card) => {
-    if (!card.podcast || !card.podcast.sammlung) return;
-    if (!card.episodes) { alleDa = false; return; }
+    if (!card.podcast || !card.podcast.sammlung || !card.episodes) return;
     card.episodes.forEach((ep) => {
-      if (gesehen[ep.guid]) return;
-      const zeit = ep.pubDate ? new Date(ep.pubDate) : null;
-      if (!zeit || isNaN(zeit.getTime()) || zeit < slot.seit) return;
-      gesehen[ep.guid] = heute;      // sofort, damit derselbe Beitrag aus zwei Kacheln nicht doppelt kommt
-      if (dauerSekunden(ep.duration) > SAMMLUNG_MAX_SEKUNDEN) {
-        console.log('Sammlung: zu lang, nicht aufgenommen: ' + ep.title);
-        return;
+      daten.gesehen[ep.guid] = heute;
+      if (!kandidaten.has(ep.guid)) {
+        kandidaten.set(ep.guid, Object.assign({}, ep, { podcastName: card.podcast.name }));
       }
-      const kopie = Object.assign({}, ep);
-      kopie.podcastName = card.podcast.name;
-      neu.push(kopie);
     });
   });
 
-  // Doppelte raus: dieselbe Meldung aus mehreren Quellen oder derselbe Bericht
-  // zweimal. Unter Doppelten bleibt der längere Beitrag; was schon in der
-  // Liste steht, hat Vorrang (es könnte schon gehört sein).
-  const laengsteZuerst = neu.slice().sort((a, b) => dauerSekunden(b.duration) - dauerSekunden(a.duration));
-  const behalten = [];
-  laengsteZuerst.forEach((ep) => {
-    const doppelt = liste.some((x) => titelAehnlich(x.title, ep.title)) ||
-      behalten.some((x) => titelAehnlich(x.title, ep.title));
-    if (doppelt) {
-      console.log('Sammlung: doppelt, nicht aufgenommen: ' + ep.title);
-    } else {
-      behalten.push(ep);
+  // Gehört zählt auch, wenn es über die Kachel der Quelle geschah.
+  const gehoert = (it) => !!(pState.listened[it.guid] || pState.skipped[it.guid] ||
+    ((allState[it.podcastName] || {}).listened || {})[it.guid]);
+
+  const offen = [];
+  kandidaten.forEach((it) => {
+    if (it.guid === laufend) { offen.push(it); return; }
+    if (daten.raus[it.guid] || isNaN(new Date(it.pubDate || NaN).getTime())) return;
+    if (dauerSekunden(it.duration) > SAMMLUNG_MAX_SEKUNDEN) return;
+    if (gehoert(it)) {
+      if (inListe.has(it.guid)) daten.fertig[it.guid] = { titel: it.title, zeit: it.pubDate };
+      return;
     }
+    offen.push(it);
   });
 
-  // Älteste zuerst: So liest sich die Liste wie der Tag verlief, und was
-  // später dazukommt, hängt hinten an, ohne die Reihenfolge zu stören.
-  behalten.sort((a, b) => new Date(a.pubDate) - new Date(b.pubDate));
-  liste.push(...behalten);
+  // Doppelte raus. Vorrang hat, was schon in der Liste steht, dann der längere.
+  offen.sort((a, b) =>
+    (b.guid === laufend) - (a.guid === laufend) ||
+    inListe.has(b.guid) - inListe.has(a.guid) ||
+    dauerSekunden(b.duration) - dauerSekunden(a.duration));
+  const fertige = Object.values(daten.fertig);
+  const behalten = [];
+  offen.forEach((it) => {
+    const doppelt = it.guid !== laufend && !inListe.has(it.guid) && (
+      behalten.some((x) => sammlungZeitnah(x.pubDate, it.pubDate) && titelAehnlich(x.title, it.title)) ||
+      fertige.some((x) => sammlungZeitnah(x.zeit, it.pubDate) && titelAehnlich(x.titel, it.title)));
+    if (!doppelt) behalten.push(it);
+  });
 
-  const grenze = new Date(jetzt || Date.now());
+  const neuesteZuerst = (a, b) => new Date(b.pubDate) - new Date(a.pubDate);
+  behalten.sort(neuesteZuerst);
+  let liste = behalten.slice(0, SAMMLUNG_ANZAHL);
+  const laufender = behalten.find((it) => it.guid === laufend);
+  if (laufender && !liste.includes(laufender)) liste = liste.slice(0, SAMMLUNG_ANZAHL - 1).concat(laufender);
+  daten.items = liste;
+
+  // Aufräumen: Was seit zwei Wochen in keinem Feed mehr stand, kann nicht
+  // wiederkommen - Gehört-Haken und Stellen dazu sind überflüssig.
+  const grenze = new Date();
   grenze.setDate(grenze.getDate() - SAMMLUNG_GEDAECHTNIS_TAGE);
   const grenzText = tagesText(grenze);
-  Object.keys(gesehen).forEach((guid) => {
-    if (String(gesehen[guid]) < grenzText) delete gesehen[guid];
+  const merker = [pState.listened, pState.skipped, pState.progress, daten.raus, daten.fertig, daten.kiGeprueft];
+  merker.forEach((m) => Object.keys(m).forEach((g) => { if (!daten.gesehen[g]) daten.gesehen[g] = heute; }));
+  Object.keys(daten.gesehen).forEach((g) => {
+    if (String(daten.gesehen[g]) >= grenzText) return;
+    delete daten.gesehen[g];
+    merker.forEach((m) => { delete m[g]; });
   });
 
-  const ergebnis = {
-    slot: alleDa ? slot.id : daten.slot,
-    // Nur gemerkt, wenn alle Quellen da waren; sonst wird beim nächsten Mal
-    // wieder versucht.
-    quellen: alleDa ? quellen : (neuerTag ? [] : bekannt),
-    tag: slot.tag, items: liste, gesehen,
-    kiGeprueft: neuerTag
-      ? Object.fromEntries(uebernommen.filter((it) => (daten.kiGeprueft || {})[it.guid]).map((it) => [it.guid, true]))
-      : (daten.kiGeprueft || {})
-  };
-  speichereSammlung(ergebnis);
-
-  const allState = loadAllState();
-  const pState = getPodcastState(allState, SAMMLUNG_NAME);
-  if (neuerTag) {
-    // Neuer Tag: von vorn. Gehört-Haken und Positionen der alten Liste
-    // brauchen wir nicht mehr, sonst wächst der Speicher von Tag zu Tag;
-    // übernommen werden nur die Positionen der übernommenen Beiträge.
-    const stellen = {};
-    uebernommen.forEach((it) => { if (pState.progress[it.guid]) stellen[it.guid] = pState.progress[it.guid]; });
-    pState.currentIndex = 0;
-    pState.listened = {};
-    pState.skipped = {};
-    pState.progress = stellen;
-  } else if (behalten.length > 0 && altLaenge > 0) {
-    // War die Liste bis zum Ende gehört, geht es beim ersten neuen Beitrag
-    // weiter - sonst läge man vor dem letzten, schon gehörten.
-    const aktuell = liste[pState.currentIndex];
-    if (pState.currentIndex === altLaenge - 1 && aktuell && pState.listened[aktuell.guid]) {
-      pState.currentIndex = altLaenge;
-    }
-  }
+  const stelle = laufend ? liste.findIndex((it) => it.guid === laufend) : sammlungOffener(liste, pState);
+  pState.currentIndex = Math.max(0, stelle);
+  speichereSammlung(daten);
   saveAllState(allState);
-  return ergebnis;
+  if (sammlungCard) sammlungCard.episodes = liste;
+  return daten;
 }
 
 // Legt die Kachel an (einmalig) und füllt sie mit der aktuellen Liste.
 function zeigeSammlung() {
-  baueSammlung();
-  // Was schon vor v3.0 in der heutigen Liste stand und zu lang ist, fliegt raus.
-  sammlungEntferne((it) => dauerSekunden(it.duration) > SAMMLUNG_MAX_SEKUNDEN);
-  const daten = ladeSammlung();
+  const daten = baueSammlung();
   // Neue Beiträge von der KI auf dasselbe Thema prüfen lassen (ohne Ja-Frage).
   if (sammlungBrauchtKi()) sortiereSammlungMitKi();
 
@@ -3019,70 +3038,25 @@ function zeigeSammlung() {
 
   if (daten.items.length === 0) {
     sammlungCard.querySelector('.card-title').textContent = 'Keine neuen Beiträge';
-    const stundeJetzt = new Date().getHours();
-    sammlungCard.querySelector('.card-date').textContent = 'Lange tippen: neu aufbauen · nächste Ergänzung um ' +
-      (stundeJetzt >= 7 && stundeJetzt < 15 ? '15:00' : '7:00');
+    sammlungCard.querySelector('.card-date').textContent = 'Alles gehört · lange tippen: neu aufbauen';
     // Ein leeres src zeigt das Symbol für ein kaputtes Bild - deshalb das
     // Icon der App als Platzhalter.
     setImageSrc(sammlungCard.querySelector('img'), 'icon-192.png');
     return;
   }
 
-  const allState = loadAllState();
-  const pState = getPodcastState(allState, SAMMLUNG_NAME);
-  if (pState.currentIndex >= daten.items.length) {
-    pState.currentIndex = 0;
-    saveAllState(allState);
-  }
-  // Die Karte zeigt den ersten Beitrag, der noch offen ist. Läuft gerade ein
-  // Beitrag der Sammlung (oder ist pausiert), bleibt es bei dem.
-  const imGange = activeCard === sammlungCard && audio.src && !activeEpisodeEnded;
-  if (!imGange) {
-    const offen = sammlungOffener(daten.items, pState);
-    if (offen !== -1 && offen !== pState.currentIndex) {
-      pState.currentIndex = offen;
-      saveAllState(allState);
-    }
-  }
-  renderCard(sammlungCard, SAMMLUNG_NAME, pState.currentIndex);
-}
-
-// Spielt den Beitrag an dieser Stelle der Liste.
-/**
- * Entfernt Beiträge aus der heutigen Liste, auf die `weg` zutrifft. Der
- * gerade laufende oder pausierte Beitrag bleibt immer; die gemerkte Stelle
- * zeigt danach wieder auf denselben Beitrag. Gibt true zurück, wenn sich
- * etwas geändert hat. Die Kennungen bleiben im Gedächtnis - Entferntes kommt
- * also nicht wieder.
- */
-function sammlungEntferne(weg) {
-  const daten = ladeSammlung();
-  if (!daten.items.length) return false;
-  const allState = loadAllState();
-  const pState = getPodcastState(allState, SAMMLUNG_NAME);
-  const aktuell = daten.items[pState.currentIndex];
-  const laeuft = sammlungCard && activeCard === sammlungCard && audio.src && !activeEpisodeEnded;
-  const behalten = daten.items.filter((it) =>
-    (laeuft && aktuell && it.guid === aktuell.guid) || !weg(it));
-  if (behalten.length === daten.items.length) return false;
-  daten.items = behalten;
-  speichereSammlung(daten);
-  const neu = aktuell ? behalten.findIndex((it) => it.guid === aktuell.guid) : -1;
-  pState.currentIndex = neu >= 0 ? neu : Math.max(0, sammlungOffener(behalten, pState));
-  saveAllState(allState);
-  if (sammlungCard) sammlungCard.episodes = behalten;
-  return true;
+  renderCard(sammlungCard, SAMMLUNG_NAME, getPodcastState(loadAllState(), SAMMLUNG_NAME).currentIndex);
 }
 
 // Gibt es Beiträge, die die KI noch nicht auf dasselbe Thema geprüft hat?
 function sammlungBrauchtKi() {
   const daten = ladeSammlung();
-  if (daten.items.length < 2) return false;
+  if (daten.items.length < 2 || Date.now() - daten.kiZuletzt < SAMMLUNG_KI_ABSTAND_MS) return false;
   return daten.items.some((it) => !daten.kiGeprueft[it.guid]);
 }
 
 /**
- * KI-Prüfung der Tagesliste auf dasselbe Thema - kostet einen Modellaufruf
+ * KI-Prüfung der Liste auf dasselbe Thema - kostet einen Modellaufruf
  * und läuft ohne Ja-Frage (fragenWennOffen, zeigeSammlung). Geschickt wird die ganze Liste, damit auch ein neuer
  * Beitrag gegen schon vorhandene verglichen wird. Pro Gruppe bleibt: der
  * laufende, sonst ein gehörter, sonst ein schon früher geprüfter, sonst der
@@ -3113,8 +3087,7 @@ async function sortiereSammlungMitKi() {
       throw new Error((antwort && antwort.error) || 'keine Antwort');
     }
 
-    const aktuell = sammlungCard && activeCard === sammlungCard && audio.src && !activeEpisodeEnded
-      ? (liste[pState.currentIndex] || {}).guid : null;
+    const aktuell = sammlungLaufend();
     const gehoert = (it) => !!(pState.listened[it.guid] || (pState.skipped || {})[it.guid]);
     const rang = (it) => [
       it.guid === aktuell ? 0 : 1,
@@ -3139,7 +3112,7 @@ async function sortiereSammlungMitKi() {
       }
       nrn.sort(vergleiche);
       nrn.slice(1).forEach((n) => {
-        if (!gehoert(liste[n])) {
+        if (!gehoert(liste[n]) && sammlungZeitnah(liste[n].pubDate, liste[nrn[0]].pubDate)) {
           raus[liste[n].guid] = true;
           console.log('Sammlung KI: gleiches Thema, entfernt: ' + liste[n].title);
         }
@@ -3155,8 +3128,12 @@ async function sortiereSammlungMitKi() {
 
     const nachher = ladeSammlung();   // die Liste kann inzwischen gewachsen sein
     liste.forEach((it) => { nachher.kiGeprueft[it.guid] = true; });
+    nachher.kiZuletzt = Date.now();
+    Object.keys(raus).forEach((g) => {
+      if (g !== sammlungLaufend()) nachher.raus[g] = tagesText(new Date());
+    });
     speichereSammlung(nachher);
-    sammlungEntferne((it) => raus[it.guid]);
+    baueSammlung();   // Entferntes geht, Älteres rückt nach
   } catch (err) {
     console.log('Sammlung KI nicht möglich: ' + (err.message || err));
     sammlungKiPauseBis = Date.now() + 30 * 60000;
@@ -3175,7 +3152,10 @@ async function sortiereSammlungMitKi() {
 function sammlungNeuAufbauen() {
   try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
   if (activeCard === sammlungCard) { audio.pause(); activeEpisodeEnded = true; hidePlayerBar(); }
-  try { localStorage.removeItem(SAMMLUNG_KEY); } catch (e) {}
+  try {
+    localStorage.removeItem(SAMMLUNG_KEY);
+    localStorage.removeItem(SAMMLUNG_KEY_ALT);
+  } catch (e) {}
   const allState = loadAllState();
   delete allState[SAMMLUNG_NAME];
   saveAllState(allState);
@@ -3222,8 +3202,7 @@ function sammlungSpringe(richtung) {
   sammlungAbbrechen();
   const allState = loadAllState();
   const pState = getPodcastState(allState, SAMMLUNG_NAME);
-  const ziel = pState.currentIndex + richtung;
-  if (ziel < 0) return;
+  if (pState.currentIndex + richtung < 0) return;
   // Vorwärts zählt als "übersprungen": Der Beitrag kommt beim nächsten Start
   // der Sammlung nicht wieder. Rückwärts ändert nichts.
   const aktuell = activeCard.episodes[pState.currentIndex];
@@ -3231,7 +3210,10 @@ function sammlungSpringe(richtung) {
     pState.skipped[aktuell.guid] = true;
     saveAllState(allState);
   }
-  if (ziel >= activeCard.episodes.length) {
+  const ziel = richtung > 0
+    ? sammlungNaechster(activeCard.episodes, pState, pState.currentIndex)
+    : pState.currentIndex + richtung;
+  if (ziel === -1) {
     // Ende der Liste: anhalten statt von vorn beginnen, Leiste schliessen.
     audio.pause();
     persistProgress();
@@ -3248,6 +3230,7 @@ function sammlungSpringe(richtung) {
 function handleEpisodeEnd() {
   if (!activeEpisode || !activeCard) return;
   activeEpisodeEnded = true;
+  protokollEnde('Ende der Folge');
 
   const podcastName = activeEpisode.podcastName;
   const allState = loadAllState();
@@ -3259,14 +3242,17 @@ function handleEpisodeEnd() {
   // selbst. Am Ende der Liste ist Schluss, es faengt nichts von vorn an.
   if (istSammlung(activeCard)) {
     const karte = activeCard;
-    const naechster = pState.currentIndex + 1;
+    const naechster = sammlungNaechster(karte.episodes, pState, pState.currentIndex);
     saveAllState(allState);
-    if (naechster < karte.episodes.length) {
+    if (naechster !== -1) {
       renderCard(karte, podcastName, pState.currentIndex);
       const marke = ++sammlungMarke;
+      const naechsterGuid = karte.episodes[naechster].guid;
       setTimeout(() => {
         if (marke !== sammlungMarke) return;   // inzwischen wurde etwas anderes gewählt
-        if (istSammlung(activeCard)) spieleSammlung(naechster);
+        // Die Liste kann sich in der Pause verschoben haben: an der Kennung suchen.
+        const wo = karte.episodes.findIndex((e) => e.guid === naechsterGuid);
+        if (istSammlung(activeCard) && wo !== -1) spieleSammlung(wo);
       }, SAMMLUNG_PAUSE_MS);
     } else {
       // Letzter Beitrag der Liste gehört: fertig, die Leiste schliesst sich.
@@ -3357,7 +3343,7 @@ document.getElementById('fwd10').addEventListener('click', () => skip(10));
    ============================================================ */
 
 if ('mediaSession' in navigator) {
-  navigator.mediaSession.setActionHandler('play', () => audio.play());
+  navigator.mediaSession.setActionHandler('play', weiterspielen);
   navigator.mediaSession.setActionHandler('pause', () => audio.pause());
   navigator.mediaSession.setActionHandler('seekbackward', () => skip(-5));
   navigator.mediaSession.setActionHandler('seekforward', () => skip(10));
@@ -3489,6 +3475,7 @@ if (playerCloseBtn) {
     e.stopPropagation();
     audio.pause();   // Schliessen heisst anhalten
     persistProgress(); // Position merken, damit es später weitergeht
+    protokollEnde('Player geschlossen');
     hidePlayerBar();
   });
 }
@@ -3505,6 +3492,111 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
+
+/* ============================================================
+   HÖRPROTOKOLL
+   Was wann gehört wurde: ein Eintrag je Abschnitt zwischen Start
+   und Ende der Wiedergabe. Nur auf diesem Gerät. Wird die App
+   mittendrin beendet, bleibt der Eintrag mit dem letzten Stand
+   stehen (grund fehlt).
+   ============================================================ */
+
+const PROTOKOLL_KEY = 'hoerprotokoll_v1';
+const PROTOKOLL_MAX = 300;
+const PROTOKOLL_MIN_MS = 3000;
+let hoerAbschnitt = null;   // der laufende Eintrag
+
+function ladeProtokoll() {
+  try {
+    const liste = JSON.parse(localStorage.getItem(PROTOKOLL_KEY));
+    return Array.isArray(liste) ? liste : [];
+  } catch (e) { return []; }
+}
+
+// Der laufende Eintrag ist immer der letzte.
+function speichereAbschnitt() {
+  const liste = ladeProtokoll();
+  const letzter = liste[liste.length - 1];
+  if (letzter && letzter.start === hoerAbschnitt.start) liste.pop();
+  liste.push(hoerAbschnitt);
+  try { localStorage.setItem(PROTOKOLL_KEY, JSON.stringify(liste.slice(-PROTOKOLL_MAX))); } catch (e) {}
+}
+
+function protokollStart() {
+  if (hoerAbschnitt || !activeEpisode || !activeCard || activeEpisodeEnded || audio.paused) return;   // 'playing' kommt auch nach jedem Spulen
+  const folge = (activeCard.episodes || []).find((e) => e.guid === activeEpisode.guid) || {};
+  hoerAbschnitt = {
+    start: Date.now(), ende: Date.now(),
+    podcast: activeEpisode.podcastName, titel: folge.title || '',
+    von: Math.round(audio.currentTime), bis: Math.round(audio.currentTime)
+  };
+  speichereAbschnitt();
+}
+
+function protokollWeiter() {
+  if (!hoerAbschnitt) return;
+  hoerAbschnitt.ende = Date.now();
+  hoerAbschnitt.bis = Math.round(audio.currentTime);
+  speichereAbschnitt();
+}
+
+function protokollEnde(grund) {
+  if (!hoerAbschnitt) return;
+  if (audio.duration && stelleBereit) {
+    hoerAbschnitt.ende = Date.now();
+    hoerAbschnitt.bis = Math.round(audio.currentTime);
+  }
+  hoerAbschnitt.grund = grund;
+  speichereAbschnitt();
+  // Nur kurz angetippt: kein Eintrag.
+  if (hoerAbschnitt.ende - hoerAbschnitt.start < PROTOKOLL_MIN_MS) {
+    try { localStorage.setItem(PROTOKOLL_KEY, JSON.stringify(ladeProtokoll().slice(0, -1))); } catch (e) {}
+  }
+  hoerAbschnitt = null;
+}
+
+// Neueste zuerst, als Zeilen zum Lesen und Kopieren.
+function protokollZeilen() {
+  const uhr = (t) => new Date(t).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+  return ladeProtokoll().reverse().map((e) => {
+    const d = new Date(e.start);
+    const laeuft = hoerAbschnitt && hoerAbschnitt.start === e.start;
+    return {
+      kopf: WEEKDAYS[d.getDay()] + ', ' + String(d.getDate()).padStart(2, '0') + '.' +
+        String(d.getMonth() + 1).padStart(2, '0') + '. ' + uhr(e.start) + '–' + uhr(e.ende),
+      folge: e.podcast + ': ' + e.titel,
+      stelle: formatSeconds(e.von) + ' → ' + formatSeconds(e.bis) + ' · ' +
+        (e.grund || (laeuft ? 'läuft' : 'App beendet'))
+    };
+  });
+}
+
+function zeigeProtokoll() {
+  const zeilen = protokollZeilen();
+  const inhalt = dialogSchritt('Hörprotokoll', zeilen.length ? 'Nur auf diesem Gerät, neueste zuerst.' : 'Noch nichts gehört.', 'Schliessen');
+  if (!zeilen.length) return;
+  dialogKnopf(inhalt, 'Kopieren', async (ev) => {
+    const knopf = ev.currentTarget;
+    try {
+      await navigator.clipboard.writeText(zeilen.map((z) => z.kopf + ' | ' + z.folge + ' | ' + z.stelle).join('\n'));
+      knopf.textContent = 'Kopiert ✓';
+    } catch (e) {
+      knopf.textContent = 'Kopieren geht hier nicht';
+    }
+  }, true);
+  zeilen.forEach((z) => {
+    const div = document.createElement('div');
+    div.className = 'protokoll';
+    [z.kopf, z.folge, z.stelle].forEach((t) => {
+      const zeile = document.createElement('div');
+      zeile.textContent = t;
+      div.appendChild(zeile);
+    });
+    inhalt.appendChild(div);
+  });
+}
+
+document.getElementById('protokoll').addEventListener('click', zeigeProtokoll);
 
 /* ============================================================
    EIGENE PODCASTS UND SERIEN
@@ -3632,10 +3724,11 @@ function serienReihenfolge(folgen) {
   return liste;
 }
 
-// "Nächster Teil": Der laufende gilt als gehört. Wird kurz vor Schluss
+// "Teil danach": Der laufende gilt als gehört. Wird kurz vor Schluss
 // gedrückt, ist der Rest der Abspann - er wird künftig übersprungen.
 function naechsterTeil() {
   if (!activeEpisode || !activeCard) return;
+  protokollEnde('Teil danach');
   const alles = loadAllState();
   const pState = getPodcastState(alles, activeEpisode.podcastName);
   const rest = audio.duration - audio.currentTime;
@@ -3665,7 +3758,7 @@ function naechsterTeil() {
 const neuDialog = document.getElementById('neu-dialog');
 
 // Ein Schritt im Dialog: Überschrift, Inhalt, immer ein Abbrechen-Knopf.
-function dialogSchritt(titel, hinweis) {
+function dialogSchritt(titel, hinweis, zuText) {
   neuDialog.textContent = '';
   neuDialog.hidden = false;
   const h = document.createElement('h2');
@@ -3675,7 +3768,7 @@ function dialogSchritt(titel, hinweis) {
   p.textContent = hinweis || '';
   const zu = document.createElement('button');
   zu.type = 'button';
-  zu.textContent = 'Abbrechen';
+  zu.textContent = zuText || 'Abbrechen';
   zu.addEventListener('click', () => { neuDialog.hidden = true; });
   neuDialog.append(h, p, inhalt, zu);
   return inhalt;

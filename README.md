@@ -379,7 +379,7 @@ der bequemere Weg.
 Fehlt `data/config.json` oder ist die Tabelle nicht erreichbar, gelten die
 Listen im Code (`PODCASTS` in `index.html`, `tools/podcasts.config.json`).
 
-### Die Sammlung: eine Tagesliste
+### Die Sammlung: die neuesten 20
 
 Die dritte Kachel der Liste (nach den ersten beiden Podcasts der Tabelle) verhält sich wie ein Podcast, deren
 "Folgen" aber aus mehreren Feeds stammen: **alle** neuen Beiträge der
@@ -394,35 +394,26 @@ dazwischen.
   KI meldet Gruppen zum selben Thema. Pro Gruppe bleibt der laufende, sonst
   ein gehörter, sonst ein schon geprüfter, sonst der kürzere Beitrag; Gehörtes
   wird nie entfernt. Geprüft wird nur, was neu ist; dieselbe Liste kommt aus
-  dem Cache. Ein Aufruf pro neuem Schwung kostet Centbruchteile; die Titel-Regel unten greift zusätzlich.
+  dem Cache. Höchstens ein Aufruf je Stunde, er kostet Centbruchteile; die Titel-Regel unten greift zusätzlich.
   Schutz der öffentlichen Web-App: höchstens 30 KI-Aufrufe pro Tag.
 
-- **Eine Liste je Tag.** Um 7:00 und um 15:00 wird sie *ergänzt*: Was
-  seitdem erschienen ist, kommt ans Ende, die gemerkte Stelle bleibt. Was
-  morgens ungehört blieb, ist mittags noch da. Erst am nächsten Morgen um
-  7:00 beginnt eine neue Liste; die alte ist dann weg, auch Ungehörtes.
-  Vor 7:00 gilt noch die Liste von gestern.
-- **Am Tageswechsel (7:00) bleibt Ungehörtes.** Was in der alten Liste weder
-  gehört noch übersprungen war und seit gestern 15:00 erschienen ist, kommt in
-  die neue Liste. Gehörtes, Übersprungenes und Älteres ist weg. (Vorher wurde
-  die Liste um 7:00 ganz geleert: Wer morgens vor 7:00 hörte, hatte danach
-  fast nichts mehr.)
+- **Immer bis zu 20 ungehörte Beiträge, der neueste oben** (seit v4.0,
+  1.1.2027; vorher eine Liste je Tag). Ohne Altersgrenze. Bei jedem Öffnen und
+  Aktualisieren kommt Neues oben dazu, Gehörtes und mit `Thema ⏭`
+  Übersprungenes fällt heraus, Älteres rückt nach. Der laufende Beitrag bleibt.
+  Ist das Ende erreicht, geht es mit dem weiter, was oben dazukam.
 - **Langer Tipp auf die Karte** (etwa 0,8 Sekunden) setzt die Sammlung zurück
   und holt alles neu, für den Fall, dass sie leer oder falsch ist. Kostet
   nichts. Ein kurzer Tipp spielt wie bisher.
 - **KI-Schutz:** Die KI-Aussortierung ignoriert Gruppen mit mehr
   als 3 Beiträgen, und entfernt sie mehr als ein Drittel der Liste, gilt ihre
   Antwort nicht.
-- **Reihenfolge:** älteste zuerst, wie der Tag verlaufen ist. Neues hängt
-  hinten an.
-- **Zeitfenster:** Aufgenommen wird, was seit gestern 15:00 erschienen ist.
-  So kommt der Kommentar vom Vorabend mit, und früh erschienene Beiträge
-  fehlen abends nicht.
-- **Nichts doppelt.** Was einmal in einer Liste stand, kommt nicht wieder,
-  auch nicht am nächsten Tag, wenn es noch im Feed hängt. Das Gedächtnis
-  dafür reicht zwei Wochen zurück. (Bis v3.0 hat das Apps Script bei DLF
+- **Nichts doppelt.** Gehörtes kommt nicht wieder, auch wenn es noch im
+  Feed hängt oder über die Kachel der Quelle gehört wurde. Ähnliche Titel gelten
+  nur als doppelt, wenn sie höchstens 18 Stunden auseinanderliegen (der
+  Börsenbericht heisst jeden Tag gleich). (Bis v3.0 hat das Apps Script bei DLF
   Audiobeiträge zweimal täglich per KI sortiert - auch an Tagen ohne
-  Zuhören. Das ist weg; die KI prüft nur die Sammlung, einmal pro neuem Schwung, siehe oben.)
+  Zuhören. Das ist weg; die KI prüft nur die Sammlung, höchstens einmal je Stunde, siehe oben.)
 - **Dasselbe Thema nur einmal.** Beim Aufnehmen werden Beiträge mit
   ähnlichem Titel aussortiert, auch zwischen den Quellen (dieselbe Meldung
   bei Tagesschau und DLF, der wiederholte Börsenbericht): Gemeinsam sind
@@ -594,7 +585,8 @@ anstossen; das Protokoll zeigt Werbeblöcke, Themen, Modell und Laufzeit.
   ihrer Zeit, das laufende hervorgehoben; drei Zeilen sind sichtbar, der Rest
   scrollt, und die Liste läuft mit. Ein Tipp auf eine Zeile springt dorthin,
   daneben springt `Thema ⏭` zum nächsten. In der Sammlung stehen dort die
-  Beiträge der Tagesliste. Gibt es keine Themen, verschwindet die Liste ganz.
+  Beiträge der Liste. Gibt es keine Themen, verschwindet die Liste ganz, und
+  der Knopf heisst `+1 Min.`
 - **Start / Ende aus der Tabelle gelten immer**, auch für eine analysierte
   Folge und die geschnittene Datei. Dort werden sie um die vorher
   herausgeschnittene Werbung umgerechnet.
